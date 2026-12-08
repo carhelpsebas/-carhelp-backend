@@ -430,7 +430,7 @@
   /* ACCESOS DIRECTOS — ENTREGAS / DEVOLUCIONES */
   .accion-directa-grid {
     display: grid;
-    grid-template-columns: repeat(3, 1fr);
+    grid-template-columns: repeat(4, 1fr);
     gap: 16px;
     margin-bottom: 24px;
   }
@@ -768,6 +768,13 @@
     </div>
 
     <div class="accion-directa-grid">
+      <div class="accion-directa-card" onclick="abrirSelectorServicioReserva()">
+        <div class="accion-directa-icono">+</div>
+        <div>
+          <div class="accion-directa-texto-titulo">Nueva reserva</div>
+          <div class="accion-directa-texto-sub">Renta, seguridad o turismo</div>
+        </div>
+      </div>
       <div class="accion-directa-card" onclick="abrirEntregas()">
         <div class="accion-directa-icono">↗</div>
         <div>
@@ -8172,7 +8179,7 @@ async function generarCotizacion(silencioso = false) {
     const incluye = cotValor('cot-tour-incluye');
     total = precioPP * personas;
     subtitulo = 'Turismo VIP';
-    snapshotDatos = { ...snapshotDatos, tipo: 'turismo', tourDestino: destSel?.value, desc, fechaIni, fechaFin2, personas: cotValor('cot-tour-personas'), precioPP: cotValor('cot-tour-precio'), incluye };
+    snapshotDatos = { ...snapshotDatos, tipo: 'turismo', tourDestino: destSel?.value, tourDestinoLabel: destino, desc, fechaIni, fechaFin2, personas: cotValor('cot-tour-personas'), precioPP: cotValor('cot-tour-precio'), incluye };
     const dias = cotDias(fechaIni, fechaFin2);
 
     detalle = `
@@ -8260,7 +8267,7 @@ async function generarCotizacion(silencioso = false) {
 
   if (!silencioso) {
     // Guardar en historial (con snapshot completo para poder editarla después)
-    snapshotDatos = { ...snapshotDatos, nombre, email, telefono, notas };
+    snapshotDatos = { ...snapshotDatos, nombre, email, telefono, notas, numDoc: numDocCliente };
     const idFinal = cotEditandoId || numCot;
     const idxExistente = cotizaciones.findIndex(c => c.id === idFinal);
     const estadoPrevio = idxExistente >= 0 ? cotizaciones[idxExistente].estado : 'pendiente';
@@ -8322,7 +8329,6 @@ function renderCotizaciones() {
           <option value="confirmada" ${estado==='confirmada'?'selected':''}>✅ Confirmada</option>
           <option value="rechazada" ${estado==='rechazada'?'selected':''}>✖️ Rechazada</option>
         </select>
-        ${(c.datos && c.tipo === 'renta') ? `<button class="btn-primario" style="font-size:0.7rem;padding:6px 12px" onclick="convertirCotizacionEnReserva('${c.id}')">🔗 Convertir en reserva</button>` : ''}
         ${c.datos ? `<button class="btn-secundario" style="font-size:0.7rem;padding:5px 10px" onclick="editarCotizacion('${c.id}')">✏️ Editar</button>` : ''}
         <button class="btn-peligro" style="font-size:0.7rem;padding:5px 10px" onclick="eliminarCotizacion('${c.id}')">🗑️ Eliminar</button>
       </div>
@@ -8333,6 +8339,7 @@ function renderCotizaciones() {
 async function cambiarEstadoCotizacion(id, estado, silencioso) {
   const c = cotizaciones.find(x => x.id === id);
   if (!c) return;
+  const yaEstabaConfirmada = c.estado === 'confirmada';
   c.estado = estado;
   lsSet('carhelp:cotizaciones', cotizaciones);
   renderCotizaciones();
@@ -8343,10 +8350,240 @@ async function cambiarEstadoCotizacion(id, estado, silencioso) {
     mostrarToast('⚠️ El estado no se pudo guardar en la nube: ' + e.message, 'var(--rojo-alerta)');
     return;
   }
+
+  // Al confirmar una cotización (y solo la primera vez que se confirma), crea automáticamente
+  // la solicitud/reserva real en el módulo del servicio correspondiente (renta, seguridad o turismo).
+  if (estado === 'confirmada' && !yaEstabaConfirmada && c.datos && !c.datos._convertida) {
+    await autoConvertirCotizacionConfirmada(c);
+  }
+
   if (!silencioso) {
     const labels = { pendiente: 'Pendiente', confirmada: '✅ Confirmada', rechazada: '✖️ Rechazada' };
     mostrarToast('Estado actualizado: ' + (labels[estado] || estado));
   }
+}
+
+// Dispatcher: según el tipo de cotización, crea la reserva/solicitud real correspondiente
+// y marca la cotización como ya convertida para no duplicarla si el estado se vuelve a tocar.
+async function autoConvertirCotizacionConfirmada(c) {
+  let numsCreados = [];
+  try {
+    if (c.tipo === 'renta') numsCreados = await crearOrdenesDesdeCotizacionRenta(c);
+    else if (c.tipo === 'seguridad') numsCreados = await crearSolicitudSeguridadDesdeCotizacion(c);
+    else if (c.tipo === 'turismo') numsCreados = await crearReservaTourDesdeCotizacion(c);
+  } catch(e) {
+    console.error('Error creando automáticamente el servicio desde la cotización:', e);
+    mostrarToast('⚠️ La cotización quedó confirmada, pero no se pudo crear la solicitud en el módulo automáticamente: ' + e.message, 'var(--rojo-alerta)');
+    return;
+  }
+
+  if (numsCreados && numsCreados.length) {
+    c.datos._convertida = true;
+    lsSet('carhelp:cotizaciones', cotizaciones);
+    try { await sbUpdate('cotizaciones', c.id, { datos: c.datos }); } catch(e) { console.warn('No se pudo marcar la cotización como convertida:', e.message); }
+    const modulo = { renta: 'Reservas', seguridad: 'Seguridad y Transporte', turismo: 'Turismo VIP' }[c.tipo] || c.tipo;
+    mostrarToast(`✅ Creada automáticamente en ${modulo}: ${numsCreados.join(', ')} — revisa y completa los datos que falten (documento, dirección, etc.)`, 'var(--verde-ok)');
+  }
+}
+
+// Renta: crea una orden por cada vehículo incluido en la cotización (igual que Nueva Reserva,
+// pero con los datos que trajo la cotización; tipo/número de documento y dirección quedan
+// "Por confirmar" si la cotización no los recogió, para completarlos ahí mismo en Reservas).
+async function crearOrdenesDesdeCotizacionRenta(c) {
+  const d = c.datos || {};
+  const filas = (d.vehiculosFilas && d.vehiculosFilas.length) ? d.vehiculosFilas : [{}];
+  const nombre = d.nombre || c.nombre || 'Cliente';
+  const numDoc = d.numDoc || '';
+  const telefono = d.telefono || '';
+  const email = d.email || '';
+  const creados = [];
+
+  for (const f of filas) {
+    const veh = vehiculos.find(v => v.id === f.vehiculoId);
+    const numReserva = generarNumReserva('CH');
+    const tarifa = f.tarifa || 0;
+    const deposito = f.deposito || 0;
+    const fecha_inicio = d.fechaInicio || '';
+    const hora_inicio = d.horaInicio || '12:00';
+    const fecha_fin = d.fechaFin || '';
+    const hora_fin = d.horaFin || '12:00';
+    const periodo = (fecha_inicio && fecha_fin)
+      ? calcularPeriodosFacturables(`${fecha_inicio}T${hora_inicio}`, `${fecha_fin}T${hora_fin}`)
+      : { periodosFacturables: 1, horasExtra: 0, cobroExtra: false };
+    const dias = periodo.periodosFacturables || 1;
+    const total = tarifa * dias + deposito;
+
+    const nuevaReserva = {
+      num_reserva: numReserva,
+      nombre, tipo_doc: 'Cédula de ciudadanía', num_doc: numDoc,
+      celular: telefono, email, direccion: 'Por confirmar',
+      vehiculo: veh ? veh.nombre : 'Por asignar', vehiculo_id: f.vehiculoId || null, placa: veh ? veh.placa : '',
+      fecha_inicio, hora_inicio, fecha_fin, hora_fin,
+      lugar_entrega: d.lugar || 'Por confirmar', lugar_devolucion: d.lugar || 'Por confirmar', ciudadesDestino: [],
+      tarifa, deposito, abono: 0, costoEntrega: 0, costoRecibido: 0, descuentoPicoPlaca: 0, saldoPendiente: total,
+      periodos: dias, horasExtra: periodo.horasExtra || 0, cobroExtra: periodo.cobroExtra || false,
+      cobroHorasModo: d.modoCobroHoras || 'dia_completo', valorHorasExtra: 0, total,
+      notas: `Generada automáticamente al confirmar la cotización ${c.id}.` + (d.notas ? ' ' + d.notas : ''),
+      email_interno: 'reservascarhelp@gmail.com', estado: 'pendiente', creada: new Date().toISOString(),
+    };
+
+    try {
+      const clienteSB = await sbInsert('clientes', {
+        nombre, documento: numDoc || `COT-${c.id}`, tipo_doc: 'CC', telefono, email, direccion: 'Por confirmar'
+      }).catch(async () => {
+        const existente = await sbSelect('clientes', `&documento=eq.${encodeURIComponent(numDoc || `COT-${c.id}`)}`);
+        return existente;
+      });
+      const clienteId = clienteSB?.[0]?.id;
+
+      const ordenSB = await sbInsert('ordenes', {
+        numero: numReserva,
+        cliente_id: clienteId,
+        vehiculo_id: f.vehiculoId || null,
+        fecha_salida: fecha_inicio ? `${fecha_inicio}T${hora_inicio}:00` : null,
+        fecha_retorno: fecha_fin ? `${fecha_fin}T${hora_fin}:00` : null,
+        tarifa_diaria: tarifa, deposito, abono: 0, costo_entrega: 0, costo_recibido: 0,
+        estado: 'pendiente', notas: nuevaReserva.notas
+      });
+      nuevaReserva.id = ordenSB?.[0]?.id;
+
+      if (nuevaReserva.id && f.vehiculoId && fecha_inicio && fecha_fin) {
+        try {
+          const segNuevo = await sbInsert('historial_vehiculo_orden', {
+            orden_id: nuevaReserva.id, vehiculo_id: f.vehiculoId, fecha_inicio, fecha_fin
+          });
+          if (segNuevo?.[0]) historialVehiculos.push(segNuevo[0]);
+        } catch(e) { console.warn('No se pudo registrar el tramo de vehículo:', e.message); }
+      }
+
+      reservas.unshift(nuevaReserva);
+      creados.push(numReserva);
+    } catch(e) {
+      console.error('Error creando la orden automática desde la cotización:', e);
+      throw e;
+    }
+  }
+
+  if (creados.length) {
+    lsSet('carhelp:reservas', reservas);
+    renderReservas();
+    if (typeof renderStats === 'function') renderStats();
+    if (typeof renderProximas === 'function') renderProximas();
+    if (typeof renderEnCurso === 'function') renderEnCurso();
+  }
+  return creados;
+}
+
+// Seguridad: crea la solicitud real en el módulo de Seguridad y Transporte.
+// La cotización no recoge tipo/número de documento ni escolta/arma, así que quedan con
+// valores por defecto ("Por confirmar" / sin escolta / sin arma) para completarse ahí mismo.
+async function crearSolicitudSeguridadDesdeCotizacion(c) {
+  const d = c.datos || {};
+  const nombre = d.nombre || c.nombre || 'Cliente';
+  const numDoc = d.numDoc || '';
+  const email = d.email || '';
+  const celular = d.telefono || '';
+  const origen = d.origen || 'Por confirmar';
+  const destino = d.destino || 'Por confirmar';
+  const fecha = d.fecha || new Date().toISOString().split('T')[0];
+  const hora = d.hora || 'Por confirmar';
+  const vehiculoTexto = (d.segVehiculos || []).map(v => v.texto).filter(Boolean).join(', ') || 'Por asignar';
+  const tarifa = parseFloat(d.valor) || c.total || 0;
+  const numReserva = generarNumReserva('SEG');
+
+  const nueva = {
+    num_reserva: numReserva, nombre, tipoDoc: 'Cédula de ciudadanía', numDoc, email, celular,
+    direccion: 'Por confirmar', origen, destino, fecha, hora,
+    escolta: 'sin_escolta', arma: 'sin_arma', vehiculo: vehiculoTexto, tarifa, abono: 0,
+    saldoPendiente: tarifa, notas: `Generada automáticamente al confirmar la cotización ${c.id}.` + (d.notas ? ' ' + d.notas : ''),
+    creada: new Date().toISOString(),
+  };
+
+  try {
+    await sbInsert('clientes', {
+      nombre, documento: numDoc || `COT-${c.id}`, tipo_doc: 'CC', telefono: celular, email, direccion: 'Por confirmar'
+    }).catch(() => {});
+
+    const creado = await sbInsert('solicitudes_seguridad', {
+      numero: numReserva, nombre_cliente: nombre, tipo_doc: 'Cédula de ciudadanía', num_documento: numDoc,
+      email, celular, direccion: 'Por confirmar', origen, destino, fecha, hora,
+      escolta: 'sin_escolta', arma: 'sin_arma', vehiculo: vehiculoTexto, tarifa, abono: 0,
+      notas: nueva.notas, estado: 'pendiente',
+    });
+    nueva.id = creado?.[0]?.id;
+
+    if (tarifa > 0) {
+      await sbInsert('movimientos_contables', {
+        fecha, tipo: 'ingreso', categoria: 'seguridad',
+        concepto: `Seguridad: ${origen} → ${destino} · ${nombre} (desde cotización ${c.id})`,
+        valor: tarifa, notas: `Reserva ${numReserva}`,
+      });
+    }
+  } catch(e) {
+    console.error('Error creando la solicitud de seguridad automática desde la cotización:', e);
+    throw e;
+  }
+
+  solicitudesSeguridad.unshift(nueva);
+  lsSet('carhelp:seguridad', solicitudesSeguridad);
+  renderSeguridad();
+  if (typeof renderStats === 'function') renderStats();
+  return [numReserva];
+}
+
+// Turismo: crea la reserva real en el módulo de Turismo VIP. La cotización de turismo no
+// está ligada a un tour del catálogo (el destino es un campo libre), así que queda sin
+// tour_id — tour_nombre guarda el destino elegido en la cotización.
+async function crearReservaTourDesdeCotizacion(c) {
+  const d = c.datos || {};
+  const nombre = d.nombre || c.nombre || 'Cliente';
+  const numDoc = d.numDoc || '';
+  const email = d.email || '';
+  const celular = d.telefono || '';
+  const tourNombre = d.tourDestinoLabel || 'Destino por confirmar';
+  const fecha = d.fechaIni || new Date().toISOString().split('T')[0];
+  const hora = 'Por confirmar';
+  const personas = parseInt(d.personas) || 1;
+  const precioPersona = parseFloat(d.precioPP) || 0;
+  const total = precioPersona * personas;
+  const numReserva = generarNumReserva('TOUR');
+
+  const nueva = {
+    num_reserva: numReserva, nombre, tipoDoc: 'Cédula de ciudadanía', numDoc, email, celular,
+    direccion: 'Por confirmar', personas, tour_id: null, tour_nombre: tourNombre, vehiculo: '—',
+    fecha, hora, precio_persona: precioPersona, total, abono: 0, saldoPendiente: total,
+    creada: new Date().toISOString(),
+  };
+
+  try {
+    await sbInsert('clientes', {
+      nombre, documento: numDoc || `COT-${c.id}`, tipo_doc: 'CC', telefono: celular, email, direccion: 'Por confirmar'
+    }).catch(() => {});
+
+    const creado = await sbInsert('reservas_tour', {
+      numero: numReserva, nombre_cliente: nombre, tipo_doc: 'Cédula de ciudadanía', num_documento: numDoc,
+      email, celular, direccion: 'Por confirmar', tour_id: null, tour_nombre: tourNombre,
+      fecha, hora, personas, precio_persona: precioPersona, total, abono: 0, estado: 'pendiente',
+    });
+    nueva.id = creado?.[0]?.id;
+
+    if (total > 0) {
+      await sbInsert('movimientos_contables', {
+        fecha, tipo: 'ingreso', categoria: 'tour',
+        concepto: `Tour VIP: ${tourNombre} · ${nombre} · ${personas} persona(s) (desde cotización ${c.id})`,
+        valor: total, notas: `Reserva ${numReserva}`,
+      });
+    }
+  } catch(e) {
+    console.error('Error creando la reserva de tour automática desde la cotización:', e);
+    throw e;
+  }
+
+  reservasTour.unshift(nueva);
+  lsSet('carhelp:reservas_tour', reservasTour);
+  renderReservasTour();
+  if (typeof renderStats === 'function') renderStats();
+  return [numReserva];
 }
 
 // Toma los datos de una cotización de renta ya confirmada y prellena el formulario de Nueva Reserva
