@@ -693,6 +693,41 @@
   .cot-preview td:last-child { font-weight: 600; color: #1a1a1a; }
   .cot-preview .total-row td { background: #f9f5ec; font-size: 15px; color: #C9A84C; border-top: 2px solid #C9A84C; }
   .cot-preview-footer { margin-top: 20px; padding-top: 14px; border-top: 1px solid #eee; font-size: 11px; color: #888; text-align: center; }
+
+  /* ═══════════ ESTILO DE BOTÓN: NEGRO BRILLANTE CON BORDE DORADO ═══════════ */
+  .btn-primario, .btn-secundario, .btn-peligro, .btn-agregar-cuadre, .nav-tab, .cot-tab {
+    position: relative;
+    border: 1.5px solid transparent;
+    border-radius: 999px;
+    background:
+      linear-gradient(180deg, #2b2b2b 0%, #0e0e0e 14%, #030303 60%, #161616 100%) padding-box,
+      linear-gradient(180deg, #FFF1A8 0%, #F2CC4E 22%, #B98A1E 50%, #E8C04A 78%, #FFE48A 100%) border-box;
+    box-shadow: 0 4px 10px rgba(0,0,0,0.55), inset 0 1px 0 rgba(255,255,255,0.18), inset 0 -3px 6px rgba(0,0,0,0.6);
+  }
+  .cot-tab { padding: 9px 20px; font-family: 'Syne', sans-serif; color: var(--blanco); }
+  .cot-tab.activo { background: linear-gradient(180deg, #2b2b2b 0%, #0e0e0e 14%, #030303 60%, #161616 100%) padding-box, linear-gradient(180deg, #FFF1A8 0%, #F2CC4E 22%, #B98A1E 50%, #E8C04A 78%, #FFE48A 100%) border-box; color: var(--dorado); filter: brightness(1.4); border-color: transparent; box-shadow: 0 4px 10px rgba(0,0,0,0.55), inset 0 1px 0 rgba(255,255,255,0.18), inset 0 -3px 6px rgba(0,0,0,0.6); }
+  .cot-tab:hover:not(.activo) { border-color: transparent; filter: brightness(1.2); }
+  /* Puntos dorados a los lados, como en el botón de referencia */
+  .btn-primario::before, .btn-secundario::before, .btn-peligro::before, .btn-agregar-cuadre::before, .nav-tab::before,
+  .cot-tab::before, .btn-primario::after, .btn-secundario::after, .btn-peligro::after, .btn-agregar-cuadre::after, .nav-tab::after, .cot-tab::after {
+    content: '';
+    position: absolute;
+    top: 50%;
+    width: 4px; height: 4px; min-width: 4px;
+    margin: 0;
+    transform: translateY(-50%);
+    border-radius: 50%;
+    background: radial-gradient(circle at 35% 30%, #FFF6C8 0%, #B8891F 100%);
+    box-shadow: none;
+    vertical-align: baseline;
+  }
+  .btn-primario::before, .btn-secundario::before, .btn-peligro::before, .btn-agregar-cuadre::before, .nav-tab::before, .cot-tab::before { left: 7px; }
+  .btn-primario::after, .btn-secundario::after, .btn-peligro::after, .btn-agregar-cuadre::after, .nav-tab::after, .cot-tab::after { right: 7px; }
+  .btn-peligro, .btn-secundario { padding-left: 16px; padding-right: 16px; }
+
+  /* Ícono de calendario dorado */
+  .panel-icono.panel-icono-cal { background: none; box-shadow: none; width: 40px; height: 40px; }
+  .panel-icono-cal svg { width: 100%; height: 100%; display: block; }
 </style>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/html2pdf.js/0.10.1/html2pdf.bundle.min.js"></script>
 </head>
@@ -801,7 +836,7 @@
     <div class="panel">
       <div class="panel-header">
         <div class="panel-titulo-wrap">
-          <div class="panel-icono">🗓️</div>
+          <div class="panel-icono panel-icono-cal"><svg viewBox="0 0 64 64" fill="none" xmlns="http://www.w3.org/2000/svg" aria-hidden="true"><defs><linearGradient id="calOro" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#FFF1A8"/><stop offset="0.35" stop-color="#E8C04A"/><stop offset="0.65" stop-color="#B98A1E"/><stop offset="1" stop-color="#F2CC4E"/></linearGradient></defs><g stroke="url(#calOro)" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round"><rect x="8" y="14" width="48" height="42" rx="6"/><path d="M8 26h48"/><path d="M19 8c-3 0-3 7 0 7s3-7 0-7zM29 8c-3 0-3 7 0 7s3-7 0-7zM39 8c-3 0-3 7 0 7s3-7 0-7zM49 8c-3 0-3 7 0 7s3-7 0-7z"/><rect x="31" y="31" width="8" height="8" rx="1.5"/><rect x="43" y="31" width="8" height="8" rx="1.5"/><rect x="13" y="43" width="8" height="8" rx="1.5"/><rect x="25" y="43" width="8" height="8" rx="1.5"/><rect x="37" y="43" width="8" height="8" rx="1.5"/></g></svg></div>
           <div>
             <div class="panel-titulo">Disponibilidad de la flota</div>
             <div class="panel-sub" id="gantt-sub-label">Próximos 14 días · una fila por vehículo</div>
