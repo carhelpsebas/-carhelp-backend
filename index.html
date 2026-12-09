@@ -728,6 +728,9 @@
   /* Ícono de calendario dorado */
   .panel-icono.panel-icono-cal { background: none; box-shadow: none; width: 40px; height: 40px; }
   .panel-icono-cal svg { width: 100%; height: 100%; display: block; }
+
+  /* Sin emojis: los contenedores de ícono que quedan vacíos se ocultan */
+  .panel-icono:empty, .icono-grande:empty { display: none; }
 </style>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/html2pdf.js/0.10.1/html2pdf.bundle.min.js"></script>
 </head>
@@ -767,7 +770,7 @@
         </div>
       </div>
       <button class="btn-icono" id="btn-notificaciones" onclick="toggleNotificaciones()" title="Notificaciones" style="position:relative">
-        🔔
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9"/><path d="M10.3 21a1.94 1.94 0 0 0 3.4 0"/></svg>
         <span id="badge-notificaciones" style="display:none;position:absolute;top:2px;right:2px;background:var(--rojo-alerta);color:#fff;font-size:0.62rem;font-weight:700;border-radius:50%;min-width:16px;height:16px;align-items:center;justify-content:center;padding:0 3px;line-height:1">0</span>
       </button>
       <button class="btn-icono" onclick="cerrarSesion()" title="Cerrar sesión">⏻</button>
@@ -775,7 +778,7 @@
   </header>
 
   <div id="panel-notificaciones" style="display:none;position:fixed;top:74px;right:24px;width:340px;max-height:70vh;overflow-y:auto;background:var(--carbon);border:1px solid var(--borde);border-radius:12px;box-shadow:0 8px 24px rgba(0,0,0,0.5);z-index:500;padding:14px">
-    <div style="font-family:'Syne',sans-serif;font-weight:700;color:var(--dorado);margin-bottom:10px;font-size:0.85rem">🔔 Notificaciones</div>
+    <div style="font-family:'Syne',sans-serif;font-weight:700;color:var(--dorado);margin-bottom:10px;font-size:0.85rem">Notificaciones</div>
     <div id="lista-notificaciones"></div>
   </div>
 
@@ -854,14 +857,14 @@
               <span id="gantt-mes-label" style="font-size:0.78rem;font-weight:700;color:var(--dorado-suave);min-width:110px;text-align:center"></span>
               <button class="btn-secundario" style="padding:6px 10px;font-size:0.72rem" onclick="ganttCambiarMes(1)">→</button>
             </div>
-            <button class="btn-secundario" id="btn-gantt-modo" style="padding:6px 12px;font-size:0.72rem" onclick="ganttToggleModo()">📅 Ver por mes</button>
+            <button class="btn-secundario" id="btn-gantt-modo" style="padding:6px 12px;font-size:0.72rem" onclick="ganttToggleModo()">Ver por mes</button>
           </div>
         </div>
       </div>
       <div class="panel-body">
         <div class="gantt-scroll">
           <div class="gantt-inner" id="gantt-flota">
-            <div class="estado-vacio"><div class="icono-grande">🚗</div><p>Cargando disponibilidad...</p></div>
+            <div class="estado-vacio"><div class="icono-grande"></div><p>Cargando disponibilidad...</p></div>
           </div>
         </div>
       </div>
@@ -893,7 +896,7 @@
     <div class="panel">
       <div class="panel-header">
         <div class="panel-titulo-wrap">
-          <div class="panel-icono">⚡</div>
+          <div class="panel-icono"></div>
           <div>
             <div class="panel-titulo">Accesos rápidos</div>
             <div class="panel-sub">Lo que más vas a usar</div>
@@ -903,7 +906,7 @@
       <div class="panel-body" style="display:flex; gap:12px; flex-wrap:wrap;">
         <button class="btn-primario" onclick="abrirSelectorServicioReserva()">+ Nueva reserva</button>
         <button class="btn-secundario" onclick="cambiarVistaPorId('vehiculos')">Gestionar vehículos</button>
-        <button class="btn-secundario" onclick="abrirModalLinkCliente()">🔗 Generar link para cliente</button>
+        <button class="btn-secundario" onclick="abrirModalLinkCliente()">Generar link para cliente</button>
       </div>
     </div>
 
@@ -927,7 +930,7 @@
     <div class="panel" id="panel-nueva-reserva" style="display:none">
       <div class="panel-header">
         <div class="panel-titulo-wrap">
-          <div class="panel-icono">📋</div>
+          <div class="panel-icono"></div>
           <div>
             <div class="panel-titulo">Nueva Reserva — Renta de Vehículo</div>
             <div class="panel-sub">Todos los datos del cliente son obligatorios</div>
@@ -1037,7 +1040,7 @@
         <div class="campo" id="r-ciudad-destino-wrap" style="display:none">
           <label>Ciudades que visitará (marca todas las que apliquen)</label>
           <div id="r-ciudades-checklist" style="display:flex;flex-wrap:wrap;gap:8px;background:var(--gris-oscuro);border:1px solid var(--borde);border-radius:8px;padding:12px"></div>
-          <button type="button" class="btn-secundario" onclick="abrirModalPicoPlaca()" style="margin-top:8px">⚙️ Gestionar ciudades / pico y placa</button>
+          <button type="button" class="btn-secundario" onclick="abrirModalPicoPlaca()" style="margin-top:8px">Gestionar ciudades / pico y placa</button>
         </div>
 
         <div class="info-banner" id="r-pico-placa-alerta" style="display:none;border-color:var(--dorado)"></div>
@@ -1049,7 +1052,7 @@
         </div>
 
         <div class="info-banner" id="info-periodo">
-          ⏱ Selecciona fecha y hora de entrega y devolución. El sistema calculará automáticamente los períodos de 24h y horas adicionales.
+          Selecciona fecha y hora de entrega y devolución. El sistema calculará automáticamente los períodos de 24h y horas adicionales.
         </div>
         <div class="campo" id="r-cobro-horas-extra-wrap" style="display:none">
           <label>¿Cómo cobrar las horas de más?</label>
@@ -1102,7 +1105,7 @@
           <input type="email" id="r_email_interno" placeholder="reservascarhelp@gmail.com">
         </div>
 
-        <button class="btn-primario full" onclick="generarReserva()">✉️ Generar reserva y correos</button>
+        <button class="btn-primario full" onclick="generarReserva()">Generar reserva y correos</button>
       </div>
     </div>
 
@@ -1110,7 +1113,7 @@
     <div class="panel" id="panel-correos-reserva" style="display:none">
       <div class="panel-header">
         <div class="panel-titulo-wrap">
-          <div class="panel-icono">✉️</div>
+          <div class="panel-icono"></div>
           <div>
             <div class="panel-titulo">Correos generados <span class="num-reserva" id="badge-num-reserva"></span></div>
             <div class="panel-sub">Listos para enviar desde Gmail</div>
@@ -1126,9 +1129,9 @@
           </div>
           <div class="correo-cuerpo" id="rc-cuerpo"></div>
           <div class="acciones-correo">
-            <button class="btn-abrir-gmail" style="background:var(--gradiente-dorado);box-shadow:var(--sombra-metalica);color:#111" onclick="enviarCorreoAutomatico('rc')">⚡ Enviar automático</button>
-            <a id="rc-link-gmail" href="#" target="_blank" class="btn-abrir-gmail">📤 Abrir en Gmail</a>
-            <button class="btn-copiar" onclick="copiarCorreoReserva()">📋 Copiar texto</button>
+            <button class="btn-abrir-gmail" style="background:var(--gradiente-dorado);box-shadow:var(--sombra-metalica);color:#111" onclick="enviarCorreoAutomatico('rc')">Enviar automático</button>
+            <a id="rc-link-gmail" href="#" target="_blank" class="btn-abrir-gmail">Abrir en Gmail</a>
+            <button class="btn-copiar" onclick="copiarCorreoReserva()">Copiar texto</button>
             <span id="rc-envio-status" style="font-size:11px;color:#888;align-self:center"></span>
           </div>
         </div>
@@ -1139,7 +1142,7 @@
     <div class="panel">
       <div class="panel-header">
         <div class="panel-titulo-wrap">
-          <div class="panel-icono">📂</div>
+          <div class="panel-icono"></div>
           <div>
             <div class="panel-titulo">Reservas registradas</div>
             <div class="panel-sub" id="reservas-count">0 reservas</div>
@@ -1148,7 +1151,7 @@
       </div>
       <div class="panel-body">
         <div class="lista-cards" id="lista-reservas">
-          <div class="estado-vacio"><div class="icono-grande">📋</div><p>Aún no hay reservas registradas.</p></div>
+          <div class="estado-vacio"><div class="icono-grande"></div><p>Aún no hay reservas registradas.</p></div>
         </div>
       </div>
     </div>
@@ -1159,7 +1162,7 @@
     <div class="panel">
       <div class="panel-header">
         <div class="panel-titulo-wrap">
-          <div class="panel-icono">🚗</div>
+          <div class="panel-icono"></div>
           <div>
             <div class="panel-titulo">Flota de vehículos</div>
             <div class="panel-sub">Agrega, edita o marca como no disponibles</div>
@@ -1194,7 +1197,7 @@
     <div class="panel">
       <div class="panel-header">
         <div class="panel-titulo-wrap">
-          <div class="panel-icono">📋</div>
+          <div class="panel-icono"></div>
           <div>
             <div class="panel-titulo">Historial por vehículo</div>
             <div class="panel-sub">Consulta quién tuvo cada vehículo y en qué fechas</div>
@@ -1208,7 +1211,7 @@
           </select>
           <input type="date" id="hist-desde" style="background:var(--gris-oscuro);color:var(--blanco);border:1px solid var(--borde);border-radius:8px;padding:8px 12px;font-size:0.85rem">
           <input type="date" id="hist-hasta" style="background:var(--gris-oscuro);color:var(--blanco);border:1px solid var(--borde);border-radius:8px;padding:8px 12px;font-size:0.85rem">
-          <button class="btn-primario" onclick="buscarHistorialVehiculo()" style="padding:8px 18px">🔍 Buscar</button>
+          <button class="btn-primario" onclick="buscarHistorialVehiculo()" style="padding:8px 18px">Buscar</button>
         </div>
         <div id="hist-resultados">
           <div style="text-align:center;color:var(--blanco-suave);padding:30px;font-size:0.85rem">Selecciona un vehículo para ver su historial</div>
@@ -1222,7 +1225,7 @@
     <div class="panel">
       <div class="panel-header">
         <div class="panel-titulo-wrap">
-          <div class="panel-icono">🌄</div>
+          <div class="panel-icono"></div>
           <div>
             <div class="panel-titulo">Tours VIP — Eje Cafetero</div>
             <div class="panel-sub">Configura los tours disponibles y su vehículo asignado</div>
@@ -1232,7 +1235,7 @@
       </div>
       <div class="panel-body">
         <div class="lista-cards" id="lista-tours">
-          <div class="estado-vacio"><div class="icono-grande">🌄</div><p>Aún no hay tours configurados.</p></div>
+          <div class="estado-vacio"><div class="icono-grande"></div><p>Aún no hay tours configurados.</p></div>
         </div>
       </div>
     </div>
@@ -1240,7 +1243,7 @@
     <div class="panel">
       <div class="panel-header">
         <div class="panel-titulo-wrap">
-          <div class="panel-icono">📝</div>
+          <div class="panel-icono"></div>
           <div>
             <div class="panel-titulo">Nueva reserva de Tour VIP</div>
             <div class="panel-sub">Genera correo de confirmación para el cliente</div>
@@ -1285,14 +1288,14 @@
         </div>
         <div class="campo"><label>Hora de recogida</label><input type="time" id="t_hora"></div>
         <div class="campo"><label>Abono / anticipo recibido (COP)</label><input type="number" id="t_abono" placeholder="0"></div>
-        <button class="btn-primario full" onclick="generarReservaTour()">✉️ Generar reserva y correo</button>
+        <button class="btn-primario full" onclick="generarReservaTour()">Generar reserva y correo</button>
       </div>
     </div>
 
     <div class="panel" id="panel-correo-tour" style="display:none">
       <div class="panel-header">
         <div class="panel-titulo-wrap">
-          <div class="panel-icono">✉️</div>
+          <div class="panel-icono"></div>
           <div><div class="panel-titulo">Correo de confirmación de tour</div></div>
         </div>
       </div>
@@ -1304,9 +1307,9 @@
           </div>
           <div class="correo-cuerpo" id="tc-cuerpo"></div>
           <div class="acciones-correo">
-            <button class="btn-abrir-gmail" style="background:var(--gradiente-dorado);box-shadow:var(--sombra-metalica);color:#111" onclick="enviarCorreoAutomatico('tc')">⚡ Enviar automático</button>
-            <a id="tc-link-gmail" href="#" target="_blank" class="btn-abrir-gmail">📤 Abrir en Gmail</a>
-            <button class="btn-copiar" onclick="copiarCorreoTour()">📋 Copiar texto</button>
+            <button class="btn-abrir-gmail" style="background:var(--gradiente-dorado);box-shadow:var(--sombra-metalica);color:#111" onclick="enviarCorreoAutomatico('tc')">Enviar automático</button>
+            <a id="tc-link-gmail" href="#" target="_blank" class="btn-abrir-gmail">Abrir en Gmail</a>
+            <button class="btn-copiar" onclick="copiarCorreoTour()">Copiar texto</button>
             <span id="tc-envio-status" style="font-size:11px;color:#888;align-self:center"></span>
           </div>
         </div>
@@ -1316,13 +1319,13 @@
     <div class="panel">
       <div class="panel-header">
         <div class="panel-titulo-wrap">
-          <div class="panel-icono">📂</div>
+          <div class="panel-icono"></div>
           <div><div class="panel-titulo">Reservas de tours registradas</div></div>
         </div>
       </div>
       <div class="panel-body">
         <div class="lista-cards" id="lista-reservas-tour">
-          <div class="estado-vacio"><div class="icono-grande">🌄</div><p>Aún no hay reservas de tours.</p></div>
+          <div class="estado-vacio"><div class="icono-grande"></div><p>Aún no hay reservas de tours.</p></div>
         </div>
       </div>
     </div>
@@ -1333,7 +1336,7 @@
     <div class="panel">
       <div class="panel-header">
         <div class="panel-titulo-wrap">
-          <div class="panel-icono">🛡️</div>
+          <div class="panel-icono"></div>
           <div>
             <div class="panel-titulo">Servicio de Seguridad y Transporte</div>
             <div class="panel-sub">El cliente elige nivel de escolta y si requiere arma</div>
@@ -1397,14 +1400,14 @@
         </div>
         <div class="campo"><label>Notas internas</label><textarea id="s_notas" placeholder="Detalles adicionales del operativo"></textarea></div>
 
-        <button class="btn-primario full" onclick="generarSeguridad()">✉️ Generar solicitud y correo</button>
+        <button class="btn-primario full" onclick="generarSeguridad()">Generar solicitud y correo</button>
       </div>
     </div>
 
     <div class="panel" id="panel-correo-seguridad" style="display:none">
       <div class="panel-header">
         <div class="panel-titulo-wrap">
-          <div class="panel-icono">✉️</div>
+          <div class="panel-icono"></div>
           <div><div class="panel-titulo">Correo de confirmación</div></div>
         </div>
       </div>
@@ -1416,9 +1419,9 @@
           </div>
           <div class="correo-cuerpo" id="sc-cuerpo"></div>
           <div class="acciones-correo">
-            <button class="btn-abrir-gmail" style="background:var(--gradiente-dorado);box-shadow:var(--sombra-metalica);color:#111" onclick="enviarCorreoAutomatico('sc')">⚡ Enviar automático</button>
-            <a id="sc-link-gmail" href="#" target="_blank" class="btn-abrir-gmail">📤 Abrir en Gmail</a>
-            <button class="btn-copiar" onclick="copiarCorreoSeguridad()">📋 Copiar texto</button>
+            <button class="btn-abrir-gmail" style="background:var(--gradiente-dorado);box-shadow:var(--sombra-metalica);color:#111" onclick="enviarCorreoAutomatico('sc')">Enviar automático</button>
+            <a id="sc-link-gmail" href="#" target="_blank" class="btn-abrir-gmail">Abrir en Gmail</a>
+            <button class="btn-copiar" onclick="copiarCorreoSeguridad()">Copiar texto</button>
             <span id="sc-envio-status" style="font-size:11px;color:#888;align-self:center"></span>
           </div>
         </div>
@@ -1428,13 +1431,13 @@
     <div class="panel">
       <div class="panel-header">
         <div class="panel-titulo-wrap">
-          <div class="panel-icono">📂</div>
+          <div class="panel-icono"></div>
           <div><div class="panel-titulo">Solicitudes de seguridad registradas</div></div>
         </div>
       </div>
       <div class="panel-body">
         <div class="lista-cards" id="lista-seguridad">
-          <div class="estado-vacio"><div class="icono-grande">🛡️</div><p>Aún no hay solicitudes registradas.</p></div>
+          <div class="estado-vacio"><div class="icono-grande"></div><p>Aún no hay solicitudes registradas.</p></div>
         </div>
       </div>
     </div>
@@ -1450,9 +1453,9 @@
 
     <!-- Tabs tipo cotización -->
     <div style="display:flex;gap:8px;margin-bottom:24px;flex-wrap:wrap">
-      <button class="cot-tab activo" onclick="cambiarTipoCotizacion('renta', this)">🚗 Renta de vehículo</button>
-      <button class="cot-tab" onclick="cambiarTipoCotizacion('seguridad', this)">🛡️ Seguridad y transporte</button>
-      <button class="cot-tab" onclick="cambiarTipoCotizacion('turismo', this)">🌄 Turismo VIP</button>
+      <button class="cot-tab activo" onclick="cambiarTipoCotizacion('renta', this)">Renta de vehículo</button>
+      <button class="cot-tab" onclick="cambiarTipoCotizacion('seguridad', this)">Seguridad y transporte</button>
+      <button class="cot-tab" onclick="cambiarTipoCotizacion('turismo', this)">Turismo VIP</button>
     </div>
 
     <div style="display:flex;flex-direction:column;gap:24px">
@@ -1461,7 +1464,7 @@
       <div class="panel">
         <div class="panel-header">
           <div class="panel-titulo-wrap">
-            <div class="panel-icono">✏️</div>
+            <div class="panel-icono"></div>
             <div><div class="panel-titulo" id="cot-form-titulo">Cotización de renta</div></div>
           </div>
         </div>
@@ -1561,7 +1564,7 @@
           <div class="campo"><label>Notas adicionales</label><textarea id="cot-notas" rows="2" placeholder="Condiciones especiales, términos, etc."></textarea></div>
 
           <div style="display:flex;gap:10px;margin-top:8px;flex-wrap:wrap">
-            <button class="btn-primario" onclick="generarCotizacion()" style="flex:2">📄 Generar cotización</button>
+            <button class="btn-primario" onclick="generarCotizacion()" style="flex:2">Generar cotización</button>
             <button class="btn-secundario" onclick="limpiarCotizacion()">✕ Limpiar</button>
           </div>
         </div>
@@ -1571,24 +1574,24 @@
       <div class="panel" id="cot-preview-panel">
         <div class="panel-header">
           <div class="panel-titulo-wrap">
-            <div class="panel-icono">👁️</div>
+            <div class="panel-icono"></div>
             <div><div class="panel-titulo">Vista previa</div></div>
           </div>
           <div style="display:flex;gap:8px;flex-wrap:wrap">
-            <button class="btn-secundario" onclick="enviarCotizacionPorCorreo()" id="cot-btn-enviar" style="font-size:0.75rem;padding:6px 12px" disabled>📧 Enviar</button>
-            <button class="btn-secundario" onclick="descargarCotizacionPDF()" id="cot-btn-pdf" style="font-size:0.75rem;padding:6px 12px" disabled>📄 Descargar PDF</button>
-            <button class="btn-secundario" onclick="copiarCotizacion()" id="cot-btn-copiar" style="font-size:0.75rem;padding:6px 12px" disabled>📋 Copiar</button>
+            <button class="btn-secundario" onclick="enviarCotizacionPorCorreo()" id="cot-btn-enviar" style="font-size:0.75rem;padding:6px 12px" disabled>Enviar</button>
+            <button class="btn-secundario" onclick="descargarCotizacionPDF()" id="cot-btn-pdf" style="font-size:0.75rem;padding:6px 12px" disabled>Descargar PDF</button>
+            <button class="btn-secundario" onclick="copiarCotizacion()" id="cot-btn-copiar" style="font-size:0.75rem;padding:6px 12px" disabled>Copiar</button>
           </div>
         </div>
         <div class="panel-body" id="cot-copia-otro-correo-wrap" style="display:none;padding:12px 16px;border-bottom:1px solid var(--borde)">
           <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center">
             <input type="email" id="cot-otro-correo" placeholder="otra-area@empresa.com" style="flex:1;min-width:180px;background:var(--gris-oscuro);border:1px solid var(--borde);border-radius:8px;padding:8px 12px;color:var(--blanco);font-size:0.82rem">
-            <button class="btn-secundario" onclick="enviarCopiaCotizacionOtroCorreo()" style="font-size:0.75rem;padding:8px 14px">📤 Enviar copia</button>
+            <button class="btn-secundario" onclick="enviarCopiaCotizacionOtroCorreo()" style="font-size:0.75rem;padding:8px 14px">Enviar copia</button>
           </div>
         </div>
         <div class="panel-body" id="cot-preview-body">
           <div style="text-align:center;padding:40px 20px;color:var(--blanco-suave)">
-            <div style="font-size:2rem;margin-bottom:12px">📄</div>
+            <div style="font-size:2rem;margin-bottom:12px"></div>
             <div style="font-size:0.85rem">Completa el formulario y haz clic en<br><strong>"Generar cotización"</strong></div>
           </div>
         </div>
@@ -1599,7 +1602,7 @@
     <div class="panel" style="margin-top:24px">
       <div class="panel-header">
         <div class="panel-titulo-wrap">
-          <div class="panel-icono">🗂️</div>
+          <div class="panel-icono"></div>
           <div>
             <div class="panel-titulo">Cotizaciones recientes</div>
             <div class="panel-sub">Historial de cotizaciones generadas</div>
@@ -1608,7 +1611,7 @@
       </div>
       <div class="panel-body">
         <div class="lista-cards" id="cot-lista">
-          <div class="estado-vacio"><div class="icono-grande">📄</div><p>No hay cotizaciones generadas aún.</p></div>
+          <div class="estado-vacio"><div class="icono-grande"></div><p>No hay cotizaciones generadas aún.</p></div>
         </div>
       </div>
     </div>
@@ -1632,7 +1635,7 @@
       <!-- Buscador + botón nuevo -->
       <div style="display:flex;gap:12px;margin-bottom:20px;flex-wrap:wrap">
         <div style="flex:1;position:relative;min-width:200px">
-          <input type="text" id="cli-buscador" placeholder="🔍 Buscar por nombre, documento o teléfono..." oninput="filtrarClientes(this.value)"
+          <input type="text" id="cli-buscador" placeholder="Buscar por nombre, documento o teléfono..." oninput="filtrarClientes(this.value)"
             style="width:100%;background:var(--carbon);border:1px solid var(--borde);border-radius:10px;padding:10px 16px;color:var(--blanco);font-size:0.9rem">
         </div>
         <button class="btn-primario" onclick="abrirModalCliente(null)">+ Nuevo cliente</button>
@@ -1649,12 +1652,12 @@
       <div class="panel">
         <div class="panel-header">
           <div class="panel-titulo-wrap">
-            <div class="panel-icono">👥</div>
+            <div class="panel-icono"></div>
             <div><div class="panel-titulo">Directorio de clientes</div><div class="panel-sub" id="cli-count-label">Cargando...</div></div>
           </div>
         </div>
         <div class="panel-body" id="cli-lista">
-          <div class="estado-vacio"><div class="icono-grande">👥</div><p>No hay clientes registrados.</p></div>
+          <div class="estado-vacio"><div class="icono-grande"></div><p>No hay clientes registrados.</p></div>
         </div>
       </div>
     </div>
@@ -1663,12 +1666,12 @@
       <div class="panel">
         <div class="panel-header">
           <div class="panel-titulo-wrap">
-            <div class="panel-icono">💼</div>
+            <div class="panel-icono"></div>
             <div><div class="panel-titulo">Inversionistas</div><div class="panel-sub">Propietarios con contrato de inversión</div></div>
           </div>
         </div>
         <div class="panel-body" id="inv-lista">
-          <div class="estado-vacio"><div class="icono-grande">💼</div><p>Cargando...</p></div>
+          <div class="estado-vacio"><div class="icono-grande"></div><p>Cargando...</p></div>
         </div>
       </div>
     </div>
@@ -1687,9 +1690,9 @@
         <!-- Clasificación -->
         <div class="seccion-label">Clasificación</div>
         <div style="display:flex;gap:8px;margin-bottom:16px;flex-wrap:wrap">
-          <button class="cot-tab activo" id="cli-cls-normal" onclick="setClasificacion('normal')">⚪ Normal</button>
-          <button class="cot-tab" id="cli-cls-frecuente" onclick="setClasificacion('frecuente')">🔵 Frecuente</button>
-          <button class="cot-tab" id="cli-cls-vip" onclick="setClasificacion('vip')">⭐ VIP</button>
+          <button class="cot-tab activo" id="cli-cls-normal" onclick="setClasificacion('normal')">Normal</button>
+          <button class="cot-tab" id="cli-cls-frecuente" onclick="setClasificacion('frecuente')">Frecuente</button>
+          <button class="cot-tab" id="cli-cls-vip" onclick="setClasificacion('vip')">VIP</button>
         </div>
         <input type="hidden" id="cli-clasificacion" value="normal">
 
@@ -1741,28 +1744,28 @@
             <div style="font-size:0.72rem;color:var(--blanco-suave);margin-bottom:6px;text-transform:uppercase;letter-spacing:0.05em">Cédula — Frente</div>
             <div id="cli-doc-cc-front" onclick="cliCapturarDoc('cli-doc-cc-front','cc_frente')"
               style="height:90px;background:var(--gris-oscuro);border:1.5px dashed var(--borde);border-radius:10px;display:flex;flex-direction:column;align-items:center;justify-content:center;cursor:pointer;position:relative;overflow:hidden">
-              <span style="font-size:20px">📷</span><span style="font-size:10px;color:var(--blanco-suave);margin-top:4px">Toca para capturar</span>
+              <span style="font-size:20px">+</span><span style="font-size:10px;color:var(--blanco-suave);margin-top:4px">Toca para capturar</span>
             </div>
           </div>
           <div>
             <div style="font-size:0.72rem;color:var(--blanco-suave);margin-bottom:6px;text-transform:uppercase;letter-spacing:0.05em">Cédula — Reverso</div>
             <div id="cli-doc-cc-back" onclick="cliCapturarDoc('cli-doc-cc-back','cc_reverso')"
               style="height:90px;background:var(--gris-oscuro);border:1.5px dashed var(--borde);border-radius:10px;display:flex;flex-direction:column;align-items:center;justify-content:center;cursor:pointer;position:relative;overflow:hidden">
-              <span style="font-size:20px">📷</span><span style="font-size:10px;color:var(--blanco-suave);margin-top:4px">Toca para capturar</span>
+              <span style="font-size:20px">+</span><span style="font-size:10px;color:var(--blanco-suave);margin-top:4px">Toca para capturar</span>
             </div>
           </div>
           <div>
             <div style="font-size:0.72rem;color:var(--blanco-suave);margin-bottom:6px;text-transform:uppercase;letter-spacing:0.05em">Licencia — Frente</div>
             <div id="cli-doc-lic-front" onclick="cliCapturarDoc('cli-doc-lic-front','lic_frente')"
               style="height:90px;background:var(--gris-oscuro);border:1.5px dashed var(--borde);border-radius:10px;display:flex;flex-direction:column;align-items:center;justify-content:center;cursor:pointer;position:relative;overflow:hidden">
-              <span style="font-size:20px">📷</span><span style="font-size:10px;color:var(--blanco-suave);margin-top:4px">Toca para capturar</span>
+              <span style="font-size:20px">+</span><span style="font-size:10px;color:var(--blanco-suave);margin-top:4px">Toca para capturar</span>
             </div>
           </div>
           <div>
             <div style="font-size:0.72rem;color:var(--blanco-suave);margin-bottom:6px;text-transform:uppercase;letter-spacing:0.05em">Licencia — Reverso</div>
             <div id="cli-doc-lic-back" onclick="cliCapturarDoc('cli-doc-lic-back','lic_reverso')"
               style="height:90px;background:var(--gris-oscuro);border:1.5px dashed var(--borde);border-radius:10px;display:flex;flex-direction:column;align-items:center;justify-content:center;cursor:pointer;position:relative;overflow:hidden">
-              <span style="font-size:20px">📷</span><span style="font-size:10px;color:var(--blanco-suave);margin-top:4px">Toca para capturar</span>
+              <span style="font-size:20px">+</span><span style="font-size:10px;color:var(--blanco-suave);margin-top:4px">Toca para capturar</span>
             </div>
           </div>
         </div>
@@ -1779,7 +1782,7 @@
       </div>
       <div class="modal-footer">
         <button class="btn-secundario" onclick="cerrarModal('modal-cliente')">Cancelar</button>
-        <button class="btn-primario" onclick="guardarCliente()">💾 Guardar cliente</button>
+        <button class="btn-primario" onclick="guardarCliente()">Guardar cliente</button>
       </div>
     </div>
   </div>
@@ -1789,7 +1792,7 @@
     <div class="panel">
       <div class="panel-header">
         <div class="panel-titulo-wrap">
-          <div class="panel-icono">🔗</div>
+          <div class="panel-icono"></div>
           <div>
             <div class="panel-titulo">Link para que el cliente llene sus datos</div>
             <div class="panel-sub">El cliente completa sus datos personales y confirma entrega/devolución con fecha y hora</div>
@@ -1798,7 +1801,7 @@
       </div>
       <div class="panel-body">
         <div class="info-banner">
-          ℹ️ Comparte este link con tu cliente por WhatsApp. Él llenará el formulario público "Car Help — Formulario Cliente" y su solicitud aparecerá aquí abajo automáticamente. Para que funcione, el cliente debe abrir el artifact <strong>"Car Help — Formulario Cliente"</strong> (pídele a Claude que te dé ese enlace si aún no lo tienes).
+          Comparte este link con tu cliente por WhatsApp. Él llenará el formulario público "Car Help — Formulario Cliente" y su solicitud aparecerá aquí abajo automáticamente. Para que funcione, el cliente debe abrir el artifact <strong>"Car Help — Formulario Cliente"</strong> (pídele a Claude que te dé ese enlace si aún no lo tienes).
         </div>
         <div class="campo">
           <label>N.° de reserva a vincular (opcional)</label>
@@ -1809,24 +1812,24 @@
           <textarea id="link-mensaje" readonly style="min-height:110px;"></textarea>
         </div>
         <button class="btn-primario" onclick="generarMensajeLink()">Generar mensaje</button>
-        <button class="btn-secundario" onclick="copiarMensajeLink()" style="margin-left:8px;">📋 Copiar mensaje</button>
+        <button class="btn-secundario" onclick="copiarMensajeLink()" style="margin-left:8px;">Copiar mensaje</button>
       </div>
     </div>
 
     <div class="panel">
       <div class="panel-header">
         <div class="panel-titulo-wrap">
-          <div class="panel-icono">📥</div>
+          <div class="panel-icono"></div>
           <div>
             <div class="panel-titulo">Solicitudes recibidas de clientes</div>
             <div class="panel-sub">Datos personales y confirmaciones de entrega/devolución enviados desde el formulario público</div>
           </div>
         </div>
-        <button class="btn-secundario" onclick="cargarSolicitudes()">🔄 Actualizar</button>
+        <button class="btn-secundario" onclick="cargarSolicitudes()">Actualizar</button>
       </div>
       <div class="panel-body">
         <div class="lista-cards" id="lista-solicitudes">
-          <div class="estado-vacio"><div class="icono-grande">📥</div><p>Aún no se han recibido solicitudes de clientes.</p></div>
+          <div class="estado-vacio"><div class="icono-grande"></div><p>Aún no se han recibido solicitudes de clientes.</p></div>
         </div>
       </div>
     </div>
@@ -1861,7 +1864,7 @@
     <div class="panel">
       <div class="panel-header">
         <div class="panel-titulo-wrap">
-          <div class="panel-icono">➕</div>
+          <div class="panel-icono"></div>
           <div>
             <div class="panel-titulo">Registrar movimiento</div>
             <div class="panel-sub">Ingresos y egresos del negocio</div>
@@ -1930,7 +1933,7 @@
     <div class="panel">
       <div class="panel-header">
         <div class="panel-titulo-wrap">
-          <div class="panel-icono">🚙</div>
+          <div class="panel-icono"></div>
           <div>
             <div class="panel-titulo">Liquidación a propietarios y aliados</div>
             <div class="panel-sub">Cada vehículo calcula su ciclo desde su fecha de ingreso a la flota</div>
@@ -1948,7 +1951,7 @@
       </div>
       <div class="panel-body">
         <div id="ct-liquidaciones">
-          <div class="estado-vacio"><div class="icono-grande">🚙</div><p>No hay vehículos de propietarios o aliados registrados.</p></div>
+          <div class="estado-vacio"><div class="icono-grande"></div><p>No hay vehículos de propietarios o aliados registrados.</p></div>
         </div>
       </div>
     </div>
@@ -1956,7 +1959,7 @@
     <div class="panel">
       <div class="panel-header">
         <div class="panel-titulo-wrap">
-          <div class="panel-icono">📊</div>
+          <div class="panel-icono"></div>
           <div>
             <div class="panel-titulo">Movimientos registrados</div>
             <div class="panel-sub" id="ct-movs-count">0 movimientos</div>
@@ -1975,7 +1978,7 @@
               <tr><th>Fecha</th><th>Tipo</th><th>Categoría</th><th>Concepto</th><th>Método</th><th>Valor</th><th>Acciones</th></tr>
             </thead>
             <tbody id="tabla-movimientos">
-              <tr><td colspan="7"><div class="estado-vacio"><div class="icono-grande">💰</div><p>Cargando movimientos...</p></div></td></tr>
+              <tr><td colspan="7"><div class="estado-vacio"><div class="icono-grande"></div><p>Cargando movimientos...</p></div></td></tr>
             </tbody>
           </table>
         </div>
@@ -1989,7 +1992,7 @@
     <div class="panel">
       <div class="panel-header">
         <div class="panel-titulo-wrap">
-          <div class="panel-icono">👤</div>
+          <div class="panel-icono"></div>
           <div>
             <div class="panel-titulo">Usuarios del sistema</div>
             <div class="panel-sub">Solo administradores pueden crear o eliminar usuarios</div>
@@ -2028,8 +2031,8 @@
         <div>
           <div style="font-size:0.8rem;color:var(--blanco-suave);margin-bottom:8px">Foto de perfil del vehículo</div>
           <div style="display:flex;gap:8px">
-            <button type="button" class="btn-secundario" onclick="vSeleccionarFoto()" style="font-size:0.75rem;padding:6px 12px">📷 Cambiar foto</button>
-            <button type="button" class="btn-secundario" onclick="vEliminarFoto()" style="font-size:0.75rem;padding:6px 12px;color:var(--rojo-alerta);border-color:var(--rojo-alerta)">🗑 Eliminar</button>
+            <button type="button" class="btn-secundario" onclick="vSeleccionarFoto()" style="font-size:0.75rem;padding:6px 12px">Cambiar foto</button>
+            <button type="button" class="btn-secundario" onclick="vEliminarFoto()" style="font-size:0.75rem;padding:6px 12px;color:var(--rojo-alerta);border-color:var(--rojo-alerta)">Eliminar</button>
           </div>
         </div>
       </div>
@@ -2277,21 +2280,21 @@
     <div class="modal-body">
       <div style="display:flex;flex-direction:column;gap:12px">
         <button type="button" class="btn-secundario" style="width:100%;padding:16px;font-size:0.95rem;text-align:left;display:flex;align-items:center;gap:12px" onclick="seleccionarServicioReserva('renta')">
-          <span style="font-size:1.4rem">🚗</span>
+          <span style="font-size:1.4rem"></span>
           <span>
             <div style="font-weight:700">Alquiler de vehículos</div>
             <div style="font-size:0.72rem;color:var(--blanco-suave);font-weight:400">Renta de un carro para el cliente</div>
           </span>
         </button>
         <button type="button" class="btn-secundario" style="width:100%;padding:16px;font-size:0.95rem;text-align:left;display:flex;align-items:center;gap:12px" onclick="seleccionarServicioReserva('seguridad')">
-          <span style="font-size:1.4rem">🛡️</span>
+          <span style="font-size:1.4rem"></span>
           <span>
             <div style="font-weight:700">Transporte y seguridad</div>
             <div style="font-size:0.72rem;color:var(--blanco-suave);font-weight:400">Escolta, traslado o transporte blindado</div>
           </span>
         </button>
         <button type="button" class="btn-secundario" style="width:100%;padding:16px;font-size:0.95rem;text-align:left;display:flex;align-items:center;gap:12px" onclick="seleccionarServicioReserva('turismo')">
-          <span style="font-size:1.4rem">🌄</span>
+          <span style="font-size:1.4rem"></span>
           <span>
             <div style="font-weight:700">Turismo VIP</div>
             <div style="font-size:0.72rem;color:var(--blanco-suave);font-weight:400">Reserva de un tour</div>
@@ -2306,7 +2309,7 @@
 <div class="modal-overlay" id="modal-extender">
   <div class="modal">
     <div class="modal-header">
-      <div class="modal-titulo">📅 Extender / ajustar devolución <span id="ext-num-reserva" style="color:var(--dorado)"></span></div>
+      <div class="modal-titulo">Extender / ajustar devolución <span id="ext-num-reserva" style="color:var(--dorado)"></span></div>
       <button class="modal-cerrar" onclick="cerrarModal('modal-extender')">✕</button>
     </div>
     <div class="modal-body">
@@ -2343,7 +2346,7 @@
     </div>
     <div class="modal-footer">
       <button class="btn-secundario" onclick="cerrarModal('modal-extender')">Cancelar</button>
-      <button class="btn-secundario" id="ext-btn-cambio-provisional" style="display:none" onclick="cerrarModal('modal-extender'); abrirModalTramosVehiculo(extReservaActual.num_reserva)">🚗 Cambio provisional de vehículo</button>
+      <button class="btn-secundario" id="ext-btn-cambio-provisional" style="display:none" onclick="cerrarModal('modal-extender'); abrirModalTramosVehiculo(extReservaActual.num_reserva)">Cambio provisional de vehículo</button>
       <button class="btn-primario" onclick="confirmarExtensionRenta()">Confirmar</button>
     </div>
   </div>
@@ -2353,7 +2356,7 @@
 <div class="modal-overlay" id="modal-cambiar-vehiculo">
   <div class="modal">
     <div class="modal-header">
-      <div class="modal-titulo">🔄 Cambiar vehículo <span id="cv-num-reserva" style="color:var(--dorado)"></span></div>
+      <div class="modal-titulo">Cambiar vehículo <span id="cv-num-reserva" style="color:var(--dorado)"></span></div>
       <button class="modal-cerrar" onclick="cerrarModal('modal-cambiar-vehiculo')">✕</button>
     </div>
     <div class="modal-body">
@@ -2386,7 +2389,7 @@
 <div class="modal-overlay" id="modal-tramos-vehiculo">
   <div class="modal" style="max-width:680px">
     <div class="modal-header">
-      <div class="modal-titulo">🚗 Vehículos asignados <span id="tv-num-reserva" style="color:var(--dorado)"></span></div>
+      <div class="modal-titulo">Vehículos asignados <span id="tv-num-reserva" style="color:var(--dorado)"></span></div>
       <button class="modal-cerrar" onclick="cerrarModal('modal-tramos-vehiculo')">✕</button>
     </div>
     <div class="modal-body">
@@ -2417,7 +2420,7 @@
 <div class="modal-overlay" id="modal-editar-valores">
   <div class="modal" style="max-width:640px">
     <div class="modal-header">
-      <div class="modal-titulo">✏️ Editar valores <span id="ev-num-reserva" style="color:var(--dorado)"></span></div>
+      <div class="modal-titulo">Editar valores <span id="ev-num-reserva" style="color:var(--dorado)"></span></div>
       <button class="modal-cerrar" onclick="cerrarModal('modal-editar-valores')">✕</button>
     </div>
     <div class="modal-body">
@@ -2459,7 +2462,7 @@
 <div class="modal-overlay" id="modal-pico-placa">
   <div class="modal" style="max-width:680px">
     <div class="modal-header">
-      <div class="modal-titulo">🚦 Pico y placa por ciudad</div>
+      <div class="modal-titulo">Pico y placa por ciudad</div>
       <button class="modal-cerrar" onclick="cerrarModal('modal-pico-placa')">✕</button>
     </div>
     <div class="modal-body">
@@ -2497,7 +2500,7 @@
 <div class="modal-overlay" id="modal-detalle-liquidacion">
   <div class="modal" style="max-width:640px">
     <div class="modal-header">
-      <div class="modal-titulo">📄 Detalle de liquidación <span id="dl-vehiculo-nombre" style="color:var(--dorado)"></span></div>
+      <div class="modal-titulo">Detalle de liquidación <span id="dl-vehiculo-nombre" style="color:var(--dorado)"></span></div>
       <button class="modal-cerrar" onclick="cerrarModal('modal-detalle-liquidacion')">✕</button>
     </div>
     <div class="modal-body">
@@ -2513,8 +2516,8 @@
         <div class="campo">
           <label>Tipo de cuadre</label>
           <select id="dl_ajuste_tipo">
-            <option value="descontar">➖ Descontar (gasto)</option>
-            <option value="sumar">➕ Sumar (a favor)</option>
+            <option value="descontar">Descontar (gasto)</option>
+            <option value="sumar">Sumar (a favor)</option>
           </select>
         </div>
         <div class="campo">
@@ -2551,9 +2554,9 @@
       <div class="info-banner" id="dl-estado-envio"></div>
     </div>
     <div class="modal-footer">
-      <button class="btn-secundario" onclick="abrirHistorialLiquidaciones()">📜 Ver historial completo</button>
+      <button class="btn-secundario" onclick="abrirHistorialLiquidaciones()">Ver historial completo</button>
       <button class="btn-secundario" onclick="cerrarModal('modal-detalle-liquidacion')">Cerrar</button>
-      <button class="btn-secundario" id="dl-btn-reenviar-igual" style="display:none" onclick="reenviarUltimoCorreoLiquidacion()">📧 Reenviar el mismo correo</button>
+      <button class="btn-secundario" id="dl-btn-reenviar-igual" style="display:none" onclick="reenviarUltimoCorreoLiquidacion()">Reenviar el mismo correo</button>
       <button class="btn-primario" id="dl-btn-guardar" onclick="guardarDetalleLiquidacion()">Guardar y enviar</button>
     </div>
   </div>
@@ -2563,11 +2566,11 @@
 <div class="modal-overlay" id="modal-historial-liquidaciones">
   <div class="modal" style="max-width:640px">
     <div class="modal-header">
-      <div class="modal-titulo">📜 Historial de liquidaciones <span id="hl-vehiculo-nombre" style="color:var(--dorado)"></span></div>
+      <div class="modal-titulo">Historial de liquidaciones <span id="hl-vehiculo-nombre" style="color:var(--dorado)"></span></div>
       <button class="modal-cerrar" onclick="cerrarModal('modal-historial-liquidaciones')">✕</button>
     </div>
     <div class="modal-body">
-      <div id="hl-lista"><div class="estado-vacio"><div class="icono-grande">📜</div><p>Cargando...</p></div></div>
+      <div id="hl-lista"><div class="estado-vacio"><div class="icono-grande"></div><p>Cargando...</p></div></div>
     </div>
     <div class="modal-footer">
       <button class="btn-secundario" onclick="cerrarModal('modal-historial-liquidaciones')">Cerrar</button>
@@ -2579,7 +2582,7 @@
 <div class="modal-overlay" id="modal-perfil-inversionista">
   <div class="modal" style="max-width:680px">
     <div class="modal-header">
-      <div class="modal-titulo">💼 <span id="pi-nombre"></span></div>
+      <div class="modal-titulo"><span id="pi-nombre"></span></div>
       <button class="modal-cerrar" onclick="cerrarModal('modal-perfil-inversionista')">✕</button>
     </div>
     <div class="modal-body">
@@ -2770,7 +2773,7 @@
 
 </div>
 
-<div class="toast" id="toast">✅ <span id="toast-msg">Listo</span></div>
+<div class="toast" id="toast"><span id="toast-msg">Listo</span></div>
 
 <!-- ═══ OVERLAY: DEVOLUCIONES ═══ -->
 <div class="entrega-overlay" id="devolucion-overlay">
@@ -2808,22 +2811,22 @@
       <p style="font-size:12px;color:#666;margin-bottom:14px">Toca cada ángulo para capturar la foto de retorno</p>
       <div id="dv-fotos-grid" style="display:grid;grid-template-columns:repeat(2,1fr);gap:10px;margin-bottom:16px">
         <div class="ephoto-slot" id="dvph-front" onclick="dvFoto('dvph-front','Frontal')" style="height:120px;background:#1a1a1a;border:1.5px dashed #333;border-radius:10px;display:flex;flex-direction:column;align-items:center;justify-content:center;cursor:pointer;position:relative">
-          <span style="font-size:22px">📷</span><span style="font-size:11px;color:#666;margin-top:4px">Frontal</span>
+          <span style="font-size:22px">+</span><span style="font-size:11px;color:#666;margin-top:4px">Frontal</span>
         </div>
         <div class="ephoto-slot" id="dvph-back" onclick="dvFoto('dvph-back','Trasera')" style="height:120px;background:#1a1a1a;border:1.5px dashed #333;border-radius:10px;display:flex;flex-direction:column;align-items:center;justify-content:center;cursor:pointer;position:relative">
-          <span style="font-size:22px">📷</span><span style="font-size:11px;color:#666;margin-top:4px">Trasera</span>
+          <span style="font-size:22px">+</span><span style="font-size:11px;color:#666;margin-top:4px">Trasera</span>
         </div>
         <div class="ephoto-slot" id="dvph-left" onclick="dvFoto('dvph-left','Lateral izq.')" style="height:120px;background:#1a1a1a;border:1.5px dashed #333;border-radius:10px;display:flex;flex-direction:column;align-items:center;justify-content:center;cursor:pointer;position:relative">
-          <span style="font-size:22px">📷</span><span style="font-size:11px;color:#666;margin-top:4px">Lateral izq.</span>
+          <span style="font-size:22px">+</span><span style="font-size:11px;color:#666;margin-top:4px">Lateral izq.</span>
         </div>
         <div class="ephoto-slot" id="dvph-right" onclick="dvFoto('dvph-right','Lateral der.')" style="height:120px;background:#1a1a1a;border:1.5px dashed #333;border-radius:10px;display:flex;flex-direction:column;align-items:center;justify-content:center;cursor:pointer;position:relative">
-          <span style="font-size:22px">📷</span><span style="font-size:11px;color:#666;margin-top:4px">Lateral der.</span>
+          <span style="font-size:22px">+</span><span style="font-size:11px;color:#666;margin-top:4px">Lateral der.</span>
         </div>
         <div class="ephoto-slot" id="dvph-int" onclick="dvFoto('dvph-int','Interior')" style="height:120px;background:#1a1a1a;border:1.5px dashed #333;border-radius:10px;display:flex;flex-direction:column;align-items:center;justify-content:center;cursor:pointer;position:relative">
-          <span style="font-size:22px">📷</span><span style="font-size:11px;color:#666;margin-top:4px">Interior</span>
+          <span style="font-size:22px">+</span><span style="font-size:11px;color:#666;margin-top:4px">Interior</span>
         </div>
         <div class="ephoto-slot" id="dvph-trunk" onclick="dvFoto('dvph-trunk','Maletero')" style="height:120px;background:#1a1a1a;border:1.5px dashed #333;border-radius:10px;display:flex;flex-direction:column;align-items:center;justify-content:center;cursor:pointer;position:relative">
-          <span style="font-size:22px">📷</span><span style="font-size:11px;color:#666;margin-top:4px">Maletero</span>
+          <span style="font-size:22px">+</span><span style="font-size:11px;color:#666;margin-top:4px">Maletero</span>
         </div>
       </div>
       <input type="file" id="dv-foto-input" accept="image/*" style="display:none" onchange="dvCargarFoto(event)">
@@ -2880,7 +2883,7 @@
       <div class="campo"><label>Correo del cliente</label><input type="email" id="dv-email" placeholder="correo@cliente.com"></div>
 
       <div id="dv-send-error" style="display:none;color:var(--rojo-alerta);font-size:12px;margin-bottom:10px"></div>
-      <button class="btn-primario full" id="dv-btn-completar" onclick="dvCompletar()">✅ Completar devolución</button>
+      <button class="btn-primario full" id="dv-btn-completar" onclick="dvCompletar()">Completar devolución</button>
       <button class="btn-secundario full" style="margin-top:8px" onclick="dvGo('dv-step2')">← Revisar</button>
     </div>
   </div>
@@ -2892,7 +2895,7 @@
       <div><div class="entrega-title">DEVOLUCIÓN COMPLETADA</div></div>
     </div>
     <div style="padding:30px 20px;max-width:560px;margin:0 auto;width:100%;text-align:center">
-      <div style="font-size:56px;margin-bottom:16px">✅</div>
+      <div style="font-size:56px;margin-bottom:16px">✓</div>
       <div>
         <p style="font-size:17px;font-weight:600;color:#f0f0f0">¡Devolución registrada!</p>
         <p style="font-size:12px;color:#666;margin-top:6px">La orden se cerró y se notificó al cliente</p>
@@ -3080,7 +3083,7 @@ async function cargarDatos() {
         } catch(eMig) { console.warn('No se pudo migrar la cotización', c.id, eMig.message); }
       }
       cotizaciones.sort((a, b) => new Date(b.fecha) - new Date(a.fecha));
-      mostrarToast(`☁️ Se recuperaron ${pendientesDeMigrar.length} cotización(es) de este dispositivo a la nube`, 'var(--verde-ok)');
+      mostrarToast(`Se recuperaron ${pendientesDeMigrar.length} cotización(es) de este dispositivo a la nube`, 'var(--verde-ok)');
     }
 
     lsSet('carhelp:cotizaciones', cotizaciones);
@@ -3438,7 +3441,7 @@ function renderListaNotificaciones() {
   const cont = document.getElementById('lista-notificaciones');
   if (!cont) return;
   if (notificacionesActuales.length === 0) {
-    cont.innerHTML = '<div style="font-size:0.8rem;color:var(--blanco-suave);text-align:center;padding:16px 0">Sin novedades por ahora ✅</div>';
+    cont.innerHTML = '<div style="font-size:0.8rem;color:var(--blanco-suave);text-align:center;padding:16px 0">Sin novedades por ahora </div>';
     return;
   }
   cont.innerHTML = notificacionesActuales.map((n, i) => `
@@ -3456,9 +3459,9 @@ async function actualizarNotificaciones() {
     const h = horasHastaVencer(r);
     if (h == null) return;
     if (h < 0) {
-      items.push({ texto: `🔴 ${r.nombre} — ${r.vehiculo} vencida hace ${Math.abs(Math.round(h))}h`, accion: () => cambiarVistaPorId('reservas') });
+      items.push({ texto: `${r.nombre} — ${r.vehiculo} vencida hace ${Math.abs(Math.round(h))}h`, accion: () => cambiarVistaPorId('reservas') });
     } else if (h <= 24) {
-      items.push({ texto: `⚠️ ${r.nombre} — ${r.vehiculo} vence en ${Math.round(h)}h`, accion: () => cambiarVistaPorId('reservas') });
+      items.push({ texto: `${r.nombre} — ${r.vehiculo} vence en ${Math.round(h)}h`, accion: () => cambiarVistaPorId('reservas') });
     }
   });
 
@@ -3478,7 +3481,7 @@ async function actualizarNotificaciones() {
     if (ingresos <= 0) continue;
     const yaLiquidado = todasLiq.find(l => l.vehiculo_id === v.id && l.periodo_inicio === ciclo.inicio && l.periodo_fin === ciclo.fin);
     if (!yaLiquidado) {
-      items.push({ texto: `💰 Falta liquidar ${v.nombre} (${fmtFecha(ciclo.inicio)} → ${fmtFecha(ciclo.fin)})`, accion: () => cambiarVistaPorId('contabilidad') });
+      items.push({ texto: `Falta liquidar ${v.nombre} (${fmtFecha(ciclo.inicio)} → ${fmtFecha(ciclo.fin)})`, accion: () => cambiarVistaPorId('contabilidad') });
     }
   }
 
@@ -3487,7 +3490,7 @@ async function actualizarNotificaciones() {
     // Los aliados se liquidan por rentas reales ya finalizadas, no por ciclos de calendario
     const pend = await obtenerPendientesAliado(v.id);
     if (pend.detalle.length > 0) {
-      items.push({ texto: `💰 Falta liquidar ${v.nombre} — ${pend.detalle.length} renta(s) sin liquidar`, accion: () => cambiarVistaPorId('contabilidad') });
+      items.push({ texto: `Falta liquidar ${v.nombre} — ${pend.detalle.length} renta(s) sin liquidar`, accion: () => cambiarVistaPorId('contabilidad') });
     }
   }
 
@@ -3522,7 +3525,7 @@ let ganttMesActual = new Date();
 
 function ganttToggleModo() {
   ganttModoMes = !ganttModoMes;
-  document.getElementById('btn-gantt-modo').textContent = ganttModoMes ? '📆 Ver 14 días' : '📅 Ver por mes';
+  document.getElementById('btn-gantt-modo').textContent = ganttModoMes ? 'Ver 14 días' : 'Ver por mes';
   document.getElementById('gantt-nav-mes').style.display = ganttModoMes ? 'flex' : 'none';
   if (ganttModoMes) ganttMesActual = new Date();
   renderGanttFlota();
@@ -3538,7 +3541,7 @@ function renderGanttFlota() {
   if (!cont) return;
 
   if (!vehiculos || vehiculos.length === 0) {
-    cont.innerHTML = `<div class="estado-vacio"><div class="icono-grande">🚗</div><p>Agrega vehículos a tu flota para ver su disponibilidad aquí.</p></div>`;
+    cont.innerHTML = `<div class="estado-vacio"><div class="icono-grande"></div><p>Agrega vehículos a tu flota para ver su disponibilidad aquí.</p></div>`;
     return;
   }
 
@@ -3667,7 +3670,7 @@ function renderEnCurso() {
   if (badge) badge.textContent = enCurso.length > 0 ? enCurso.length + ' activa' + (enCurso.length > 1 ? 's' : '') : '';
 
   if (enCurso.length === 0) {
-    cont.innerHTML = `<div class="estado-vacio"><div class="icono-grande">🟢</div><p>No hay rentas en curso.</p></div>`;
+    cont.innerHTML = `<div class="estado-vacio"><div class="icono-grande"></div><p>No hay rentas en curso.</p></div>`;
     return;
   }
   const hoy = new Date();
@@ -3679,13 +3682,13 @@ function renderEnCurso() {
     let tiempoLabel = '';
     let tiempoColor = 'var(--verde-ok)';
     if (diffMs < 0) {
-      tiempoLabel = '⚠️ Vencida';
+      tiempoLabel = 'Vencida';
       tiempoColor = 'var(--rojo-alerta)';
     } else if (diffH < 24) {
-      tiempoLabel = `⏱ Devuelve en ${diffH}h`;
+      tiempoLabel = `Devuelve en ${diffH}h`;
       tiempoColor = '#E8C96A';
     } else {
-      tiempoLabel = `📅 Devuelve en ${diffD} día${diffD > 1 ? 's' : ''}`;
+      tiempoLabel = `Devuelve en ${diffD} día${diffD > 1 ? 's' : ''}`;
     }
     return `
     <div class="item-card" style="border-left:3px solid #2ecc71">
@@ -3706,7 +3709,7 @@ function renderProximas() {
     .sort((a,b) => new Date(a.fecha_inicio + 'T' + (a.hora_inicio||'00:00')) - new Date(b.fecha_inicio + 'T' + (b.hora_inicio||'00:00')));
 
   if (proximas.length === 0) {
-    cont.innerHTML = `<div class="estado-vacio"><div class="icono-grande">📭</div><p>No hay reservas próximas registradas.</p></div>`;
+    cont.innerHTML = `<div class="estado-vacio"><div class="icono-grande"></div><p>No hay reservas próximas registradas.</p></div>`;
     return;
   }
   cont.innerHTML = proximas.slice(0,5).map(r => `
@@ -3745,7 +3748,7 @@ function actualizarTarifaDesdeVehiculo() {
 function renderTablaVehiculos() {
   const tbody = document.getElementById('tabla-vehiculos');
   if (vehiculos.length === 0) {
-    tbody.innerHTML = `<tr><td colspan="7"><div class="estado-vacio"><div class="icono-grande">🚗</div><p>No hay vehículos registrados.</p></div></td></tr>`;
+    tbody.innerHTML = `<tr><td colspan="7"><div class="estado-vacio"><div class="icono-grande"></div><p>No hay vehículos registrados.</p></div></td></tr>`;
     return;
   }
   const estadoLabel = { disponible: 'Disponible', no_disponible: 'No disponible', mantenimiento: 'Mantenimiento' };
@@ -3754,7 +3757,7 @@ function renderTablaVehiculos() {
     const foto = (v.fotos && v.fotos[0]) ? v.fotos[0] : null;
     const thumb = foto
       ? `<img src="${foto}" style="width:40px;height:40px;border-radius:6px;object-fit:cover">`
-      : `<div style="width:40px;height:40px;border-radius:6px;background:var(--gris-medio);display:flex;align-items:center;justify-content:center;font-size:16px">🚗</div>`;
+      : `<div style="width:40px;height:40px;border-radius:6px;background:var(--gris-medio);display:flex;align-items:center;justify-content:center;font-size:16px"></div>`;
     return `
     <tr>
       <td>${thumb}</td>
@@ -3769,7 +3772,7 @@ function renderTablaVehiculos() {
       <td><span class="estado-pill estado-${v.estado}">${estadoLabel[v.estado] || v.estado}</span></td>
       <td>
         <div class="acciones-fila">
-          <button class="btn-icono" onclick="editarVehiculo('${v.id}')" title="Editar">✏️</button>
+          <button class="btn-icono" onclick="editarVehiculo('${v.id}')" title="Editar"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4Z"/></svg></button>
           <button class="btn-peligro" onclick="eliminarVehiculo('${v.id}')">Eliminar</button>
         </div>
       </td>
@@ -3896,9 +3899,9 @@ function editarVehiculo(id) {
 
 async function guardarVehiculo() {
   const nombre = document.getElementById('v_nombre').value.trim();
-  if (!nombre) { mostrarToast('⚠️ El nombre del vehículo es obligatorio', '#C9A84C'); return; }
+  if (!nombre) { mostrarToast('El nombre del vehículo es obligatorio', '#C9A84C'); return; }
   const placaValor = document.getElementById('v_placa').value.trim();
-  if (!placaValor) { mostrarToast('⚠️ La placa es obligatoria para guardar el vehículo', '#E05252'); return; }
+  if (!placaValor) { mostrarToast('La placa es obligatoria para guardar el vehículo', '#E05252'); return; }
   const id = document.getElementById('v_id').value;
   const fotosLimpias = vFotosActuales.filter(f => f);
   const datosLocal = {
@@ -3937,10 +3940,10 @@ async function guardarVehiculo() {
       const creado = await sbInsert('vehiculos', { ...datosSB, activo: true });
       datosLocal.id = creado[0]?.id;
     }
-    mostrarToast('✅ Vehículo guardado en Supabase');
+    mostrarToast('Vehículo guardado en Supabase');
   } catch(e) {
     console.error('Error guardando en Supabase:', e);
-    mostrarToast('⚠️ Error guardando: ' + e.message, '#E05252');
+    mostrarToast('Error guardando: ' + e.message, '#E05252');
     return; // No continuar si falló Supabase
   }
 
@@ -3960,7 +3963,7 @@ async function guardarVehiculo() {
 /* ── Gastos / mantenimientos de vehículo ── */
 function vAbrirGasto() {
   const id = document.getElementById('v_id').value;
-  if (!id) { mostrarToast('⚠️ Guarda el vehículo primero', '#C9A84C'); return; }
+  if (!id) { mostrarToast('Guarda el vehículo primero', '#C9A84C'); return; }
   const v = vehiculos.find(x => x.id === id);
   document.getElementById('g_vehiculo_id').value = id;
   document.getElementById('g_tipo').value = 'mantenimiento';
@@ -3997,7 +4000,7 @@ async function guardarGastoVehiculo() {
   const fecha = document.getElementById('g_fecha').value;
   const asume = document.getElementById('g_asume').value || 'empresa';
 
-  if (!valor) { mostrarToast('⚠️ Ingresa el valor del gasto', '#E05252'); return; }
+  if (!valor) { mostrarToast('Ingresa el valor del gasto', '#E05252'); return; }
 
   let facturaUrl = null;
   if (gFacturaArchivo) {
@@ -4024,10 +4027,10 @@ async function guardarGastoVehiculo() {
     await sbInsert('vehiculo_gastos', {
       vehiculo_id: vehiculoId, tipo, descripcion, valor, fecha, asume, factura_url: facturaUrl
     });
-    mostrarToast('✅ Gasto registrado');
+    mostrarToast('Gasto registrado');
   } catch(e) {
     console.error('Error guardando gasto:', e);
-    mostrarToast('⚠️ No se pudo guardar el gasto', '#E05252');
+    mostrarToast('No se pudo guardar el gasto', '#E05252');
   }
 
   cerrarModal('modal-gasto');
@@ -4049,7 +4052,7 @@ async function vRenderGastos(vehiculoId) {
       <div style="display:flex;justify-content:space-between;align-items:center;padding:8px 10px;background:var(--gris-oscuro);border:1px solid var(--borde);border-radius:8px;margin-bottom:6px;font-size:0.78rem">
         <div>
           <strong>${labels[g.tipo] || g.tipo}</strong> — ${g.descripcion || 'Sin descripción'}<br>
-          <span style="color:var(--blanco-suave)">${fmtFecha(g.fecha)}</span>${g.asume === 'propietario' ? ' · <span style="color:var(--azul-info)">Asume propietario</span>' : ''}${g.factura_url ? ` · <a href="${g.factura_url}" target="_blank" style="color:var(--dorado-suave)">📎 Ver factura</a>` : ''}
+          <span style="color:var(--blanco-suave)">${fmtFecha(g.fecha)}</span>${g.asume === 'propietario' ? ' · <span style="color:var(--azul-info)">Asume propietario</span>' : ''}${g.factura_url ? ` · <a href="${g.factura_url}" target="_blank" style="color:var(--dorado-suave)">Ver factura</a>` : ''}
         </div>
         <div style="color:var(--dorado);font-weight:700">${formatCOP(g.valor)}</div>
       </div>
@@ -4078,7 +4081,7 @@ async function eliminarVehiculo(id) {
     await sbDelete('vehiculos', id);
   } catch(e) {
     console.error('Error eliminando de Supabase:', e);
-    mostrarToast('⚠️ No se pudo eliminar en Supabase: ' + e.message, 'var(--rojo-alerta)');
+    mostrarToast('No se pudo eliminar en Supabase: ' + e.message, 'var(--rojo-alerta)');
     return;
   }
   vehiculos = vehiculos.filter(v => v.id !== id);
@@ -4086,7 +4089,7 @@ async function eliminarVehiculo(id) {
   renderTablaVehiculos();
   renderVehiculosSelect();
   renderStats();
-  mostrarToast('🗑️ Vehículo eliminado');
+  mostrarToast('Vehículo eliminado');
 }
 
 /* ════════════════════════════════════════════
@@ -4265,18 +4268,18 @@ async function eliminarCiudadPicoPlaca(id) {
     await sbDelete('pico_placa_ciudades', id);
   } catch(e) {
     console.error('Error eliminando ciudad:', e);
-    mostrarToast('⚠️ No se pudo eliminar: ' + e.message, 'var(--rojo-alerta)');
+    mostrarToast('No se pudo eliminar: ' + e.message, 'var(--rojo-alerta)');
     return;
   }
   picoPlacaCiudades = picoPlacaCiudades.filter(c => c.id !== id);
   renderListaPicoPlaca();
-  mostrarToast('🗑️ Ciudad eliminada');
+  mostrarToast('Ciudad eliminada');
 }
 
 async function guardarCiudadPicoPlaca() {
   const id = document.getElementById('pp_id').value;
   const ciudad = document.getElementById('pp_ciudad').value.trim();
-  if (!ciudad) { mostrarToast('⚠️ Escribe el nombre de la ciudad', '#E05252'); return; }
+  if (!ciudad) { mostrarToast('Escribe el nombre de la ciudad', '#E05252'); return; }
 
   const parseDigitos = (str) => str.split(',').map(s => s.trim()).filter(Boolean);
   const reglas = {
@@ -4301,7 +4304,7 @@ async function guardarCiudadPicoPlaca() {
     }
   } catch(e) {
     console.error('Error guardando ciudad:', e);
-    mostrarToast('⚠️ No se pudo guardar: ' + e.message, 'var(--rojo-alerta)');
+    mostrarToast('No se pudo guardar: ' + e.message, 'var(--rojo-alerta)');
     return;
   }
 
@@ -4309,7 +4312,7 @@ async function guardarCiudadPicoPlaca() {
   renderListaPicoPlaca();
   renderSelectorCiudadesDestino();
   ppLimpiarForm();
-  mostrarToast('✅ Ciudad guardada');
+  mostrarToast('Ciudad guardada');
 }
 
 /* ════════════════════════════════════════════
@@ -4329,7 +4332,7 @@ function calcularPeriodo() {
   const saldoEl = document.getElementById('r_saldo');
 
   if (!fi || !hi || !ff || !hf) {
-    info.innerHTML = '⏱ Selecciona fecha y hora de entrega y devolución. El sistema calculará automáticamente los períodos de 24h y horas adicionales.';
+    info.innerHTML = 'Selecciona fecha y hora de entrega y devolución. El sistema calculará automáticamente los períodos de 24h y horas adicionales.';
     document.getElementById('r_total').value = '—';
     if (saldoEl) saldoEl.value = '—';
     return null;
@@ -4339,7 +4342,7 @@ function calcularPeriodo() {
     calcularPeriodosFacturables(`${fi}T${hi}`, `${ff}T${hf}`);
 
   if (periodosFacturables === 0) {
-    info.innerHTML = '⚠️ La fecha/hora de devolución debe ser posterior a la de entrega.';
+    info.innerHTML = 'La fecha/hora de devolución debe ser posterior a la de entrega.';
     document.getElementById('r_total').value = '—';
     if (saldoEl) saldoEl.value = '—';
     return null;
@@ -4392,7 +4395,7 @@ function calcularPeriodo() {
 
   if (fechasRestringidas.length > 0) {
     alertaPP.style.display = 'block';
-    alertaPP.innerHTML = `🚦 Este vehículo tiene <strong>pico y placa</strong> los siguientes días dentro de la reserva: ` +
+    alertaPP.innerHTML = `Este vehículo tiene <strong>pico y placa</strong> los siguientes días dentro de la reserva: ` +
       fechasRestringidas.map(f => `<strong>${fmtFecha(f.fecha)}</strong> (${f.ciudad})`).join(', ') +
       `. Si el cliente no podrá usar el carro esos días, considera aplicar un descuento o hacerle un cambio de vehículo provisional para esas fechas (esto último se hace después de guardar la reserva, desde el botón "Vehículos por fecha").`;
     wrapDescuento.style.display = 'grid';
@@ -4407,7 +4410,7 @@ function calcularPeriodo() {
   document.getElementById('r_total').value = totalConDescuento > 0 ? formatCOP(totalConDescuento) : '—';
   if (saldoEl) saldoEl.value = totalConDescuento > 0 ? formatCOP(saldoPendiente) : '—';
 
-  info.innerHTML = `⏱ Duración exacta: <strong>${periodos24h} período(s) de 24h</strong>` +
+  info.innerHTML = `Duración exacta: <strong>${periodos24h} período(s) de 24h</strong>` +
     (cobroExtra
       ? (cobroHorasModo === 'por_hora'
           ? ` + <strong style="color:var(--dorado)">${horasExtra}h adicionales</strong> → se cobran por hora: <strong>${formatCOP(valorHorasExtra)}</strong> (en vez de un día completo).`
@@ -4456,13 +4459,13 @@ async function generarReserva() {
   if (!valores.hora_fin) faltantes.push('Hora de devolución');
 
   if (faltantes.length > 0) {
-    mostrarToast('⚠️ Faltan campos obligatorios: ' + faltantes.join(', '), '#E05252');
+    mostrarToast('Faltan campos obligatorios: ' + faltantes.join(', '), '#E05252');
     return;
   }
 
   const periodo = calcularPeriodo();
   if (!periodo) {
-    mostrarToast('⚠️ Verifica las fechas y horas ingresadas', '#E05252');
+    mostrarToast('Verifica las fechas y horas ingresadas', '#E05252');
     return;
   }
 
@@ -4555,10 +4558,10 @@ async function generarReserva() {
       orden_id: ordenSB[0]?.id || null,
     });
 
-    mostrarToast('✅ Reserva creada y guardada en Supabase: ' + numReserva);
+    mostrarToast('Reserva creada y guardada en Supabase: ' + numReserva);
   } catch(e) {
     console.error('Error guardando reserva en Supabase:', e);
-    mostrarToast('⚠️ Reserva creada solo localmente — Supabase dijo: ' + e.message, 'var(--rojo-alerta)');
+    mostrarToast('Reserva creada solo localmente — Supabase dijo: ' + e.message, 'var(--rojo-alerta)');
   }
 
   reservas.unshift(nuevaReserva);
@@ -4581,7 +4584,7 @@ async function generarReserva() {
   renderReservas();
   renderStats();
   renderProximas();
-  mostrarToast('✅ Reserva creada: ' + numReserva);
+  mostrarToast('Reserva creada: ' + numReserva);
 }
 
 function construirCorreosReserva(r) {
@@ -4608,13 +4611,13 @@ function construirCorreosReserva(r) {
     const bloquesCiudad = r.ciudadesDestino.map(ciudad => {
       const restriccion = buscarRestriccionPicoPlaca(ciudad, r.placa);
       if (restriccion) {
-        return `📍 ${restriccion.ciudad}: restricción los días ${restriccion.dia}${restriccion.horario ? `, en horario de ${restriccion.horario}` : ''}.${restriccion.vigencia ? ` (Vigencia: ${restriccion.vigencia})` : ''}`;
+        return `${restriccion.ciudad}: restricción los días ${restriccion.dia}${restriccion.horario ? `, en horario de ${restriccion.horario}` : ''}.${restriccion.vigencia ? ` (Vigencia: ${restriccion.vigencia})` : ''}`;
       }
-      return `📍 ${ciudad}: verifique la restricción de pico y placa vigente antes de viajar.`;
+      return `${ciudad}: verifique la restricción de pico y placa vigente antes de viajar.`;
     }).join('\n');
 
     bloquePicoPlaca = `\n━━━━━━━━━━━━━━━━━━━━━━━━━━
-🚦 PICO Y PLACA EN SU RECORRIDO
+PICO Y PLACA EN SU RECORRIDO
 ━━━━━━━━━━━━━━━━━━━━━━━━━━
 Nos informó que visitará las siguientes ciudades con el vehículo (placa ${r.placa}):
 
@@ -4636,15 +4639,15 @@ ${r.descuentoPicoPlaca > 0 ? `\nSe aplicó un descuento de ${formatCOP(r.descuen
 
   const extraTxt = r.cobroExtra
     ? (r.cobroHorasModo === 'por_hora'
-        ? `\n⚠ Nota: el período incluye ${r.horasExtra}h adicionales, cobradas por hora (${formatCOP(r.valorHorasExtra)}) en vez de un día completo adicional.`
+        ? `\nNota: el período incluye ${r.horasExtra}h adicionales, cobradas por hora (${formatCOP(r.valorHorasExtra)}) en vez de un día completo adicional.`
         : r.cobroHorasModo === 'cortesia'
         ? `\nNota: el período incluye ${r.horasExtra}h adicionales, las cuales no se cobran (cortesía).`
-        : `\n⚠ Nota: el período incluye ${r.horasExtra}h adicionales sobre el último ciclo de 24h, por lo cual se factura un período extra completo (la renta se calcula por períodos de 24 horas).`)
+        : `\nNota: el período incluye ${r.horasExtra}h adicionales sobre el último ciclo de 24h, por lo cual se factura un período extra completo (la renta se calcula por períodos de 24 horas).`)
     : '';
 
   const c1 = {
     nombre: 'Confirmación', para: r.email,
-    asunto: `✅ Confirmación de reserva ${r.num_reserva} — Car Help`,
+    asunto: `Confirmación de reserva ${r.num_reserva} — Car Help`,
     cuerpo: `Estimado/a ${r.nombre},
 
 Con mucho gusto confirmamos su reserva con Car Help. A continuación los detalles:
@@ -4652,12 +4655,12 @@ Con mucho gusto confirmamos su reserva con Car Help. A continuación los detalle
 ━━━━━━━━━━━━━━━━━━━━━━━━━━
 RESERVA N.° ${r.num_reserva}
 ━━━━━━━━━━━━━━━━━━━━━━━━━━
-🚗 Vehículo:           ${r.vehiculo}
-📅 Entrega:            ${fmtFechaHora(r.fecha_inicio, r.hora_inicio)}
-📅 Devolución:         ${fmtFechaHora(r.fecha_fin, r.hora_fin)}
-📍 Lugar de entrega:   ${r.lugar_entrega}
-📍 Lugar devolución:   ${r.lugar_devolucion}
-⏱ Períodos de 24h:    ${r.periodos}${extraTxt}
+Vehículo:           ${r.vehiculo}
+Entrega:            ${fmtFechaHora(r.fecha_inicio, r.hora_inicio)}
+Devolución:         ${fmtFechaHora(r.fecha_fin, r.hora_fin)}
+Lugar de entrega:   ${r.lugar_entrega}
+Lugar devolución:   ${r.lugar_devolucion}
+Períodos de 24h:    ${r.periodos}${extraTxt}
 
 ━━━━━━━━━━━━━━━━━━━━━━━━━━
 RESUMEN DE PAGO
@@ -4683,13 +4686,13 @@ Si necesita modificar algún dato, contáctenos por WhatsApp o a este correo.
 ¡Gracias por elegir Car Help!
 
 Equipo Car Help — Pereira, Colombia
-📱 WhatsApp: +57 310 743 6082`
+WhatsApp: +57 310 743 6082`
   };
 
   const c2 = {
     nombre: 'Interno', para: r.email_interno,
     asunto: `[RESERVA NUEVA] ${r.num_reserva} — ${r.nombre} | ${r.vehiculo}`,
-    cuerpo: `⚠️ NUEVA RESERVA REGISTRADA
+    cuerpo: `NUEVA RESERVA REGISTRADA
 
 ━━━━━━━━━━━━━━━━━━━━━━━━━━
 DATOS DEL CLIENTE
@@ -4715,14 +4718,14 @@ OBSERVACIONES
 ━━━━━━━━━━━━━━━━━━━━━━━━━━
 ${r.notas}
 
-⚡ Acción requerida: verificar disponibilidad del vehículo y alistamiento.
+Acción requerida: verificar disponibilidad del vehículo y alistamiento.
 
 — Sistema de Reservas Car Help`
   };
 
   const c3 = {
     nombre: 'Recordatorio', para: r.email,
-    asunto: `⏰ Recordatorio: entrega programada — Car Help`,
+    asunto: `Recordatorio: entrega programada — Car Help`,
     nota: `(Programar envío para el ${fechaRec})`,
     cuerpo: `Estimado/a ${r.nombre},
 
@@ -4735,7 +4738,7 @@ Vehículo:    ${r.vehiculo}
 Lugar:       ${r.lugar_entrega}
 Devolución:  ${fmtFechaHora(r.fecha_fin, r.hora_fin)}
 
-📋 Recuerde traer:
+Recuerde traer:
   • Documento de identidad (${r.tipo_doc})
   • Licencia de conducción
   • Comprobante de pago
@@ -4743,12 +4746,12 @@ Devolución:  ${fmtFechaHora(r.fecha_fin, r.hora_fin)}
 Si necesita reprogramar, comuníquese con nosotros por WhatsApp.
 
 Equipo Car Help
-📱 WhatsApp: +57 310 743 6082`
+WhatsApp: +57 310 743 6082`
   };
 
   const c4 = {
     nombre: 'Cotización', para: r.email,
-    asunto: `🧾 Cotización ${r.num_reserva} — ${r.vehiculo} | Car Help`,
+    asunto: `Cotización ${r.num_reserva} — ${r.vehiculo} | Car Help`,
     cuerpo: `Car Help — Cotización de Arrendamiento
 Pereira, Colombia | ${new Date().toLocaleDateString('es-CO')}
 
@@ -4787,7 +4790,7 @@ Medios de pago: Transferencia bancaria, Nequi/Daviplata, Efectivo.
 
 Car Help — Alquiler de Vehículos
 Pereira, Risaralda, Colombia
-📱 WhatsApp: +57 310 743 6082`
+WhatsApp: +57 310 743 6082`
   };
 
   return [c1, c2, c3, c4];
@@ -4795,7 +4798,7 @@ Pereira, Risaralda, Colombia
 
 function renderTabsCorreoReserva() {
   const cont = document.getElementById('tabs-correo-reserva');
-  const iconos = ['📩','🏢','⏰','🧾'];
+  const iconos = ['','','',''];
   cont.innerHTML = correosReservaActual.map((c,i) =>
     `<button class="tab-correo ${i===0?'activo':''}" onclick="verTabCorreoReserva(${i}, this)">${iconos[i]} ${c.nombre}</button>`
   ).join('');
@@ -4825,7 +4828,7 @@ function renderCorreoReserva(i) {
 function copiarCorreoReserva() {
   const c = correosReservaActual[tabCorreoActual];
   if (!c) return;
-  navigator.clipboard.writeText(c.cuerpo).then(() => mostrarToast('📋 Texto copiado al portapapeles'));
+  navigator.clipboard.writeText(c.cuerpo).then(() => mostrarToast('Texto copiado al portapapeles'));
 }
 
 // Arma un link de WhatsApp (wa.me) con número normalizado a Colombia y mensaje prellenado
@@ -4846,8 +4849,8 @@ function badgeVencimiento(r) {
   if (r.estado !== 'entregado') return '';
   const horas = horasHastaVencer(r);
   if (horas == null) return '';
-  if (horas < 0) return `<span style="background:rgba(224,82,82,0.15);color:var(--rojo-alerta);font-size:0.68rem;font-weight:700;padding:3px 9px;border-radius:20px;white-space:nowrap">🔴 Vencida hace ${Math.abs(Math.round(horas))}h</span>`;
-  if (horas <= 24) return `<span style="background:rgba(201,168,76,0.15);color:var(--dorado-suave);font-size:0.68rem;font-weight:700;padding:3px 9px;border-radius:20px;white-space:nowrap">⚠️ Vence en ${Math.round(horas)}h</span>`;
+  if (horas < 0) return `<span style="background:rgba(224,82,82,0.15);color:var(--rojo-alerta);font-size:0.68rem;font-weight:700;padding:3px 9px;border-radius:20px;white-space:nowrap">Vencida hace ${Math.abs(Math.round(horas))}h</span>`;
+  if (horas <= 24) return `<span style="background:rgba(201,168,76,0.15);color:var(--dorado-suave);font-size:0.68rem;font-weight:700;padding:3px 9px;border-radius:20px;white-space:nowrap">Vence en ${Math.round(horas)}h</span>`;
   return '';
 }
 
@@ -4864,7 +4867,7 @@ function reenviarCorreoReserva(num) {
   document.getElementById('panel-correos-reserva').dataset.numReserva = r.num_reserva;
   document.getElementById('panel-correos-reserva').scrollIntoView({ behavior: 'smooth', block: 'start' });
   correosReservaActual.forEach(c => registrarCorreoEnviado('renta', r.num_reserva, c.para, c.asunto, c.cuerpo, 'generado'));
-  mostrarToast('📧 Correo actualizado — listo para ver o reenviar');
+  mostrarToast('Correo actualizado — listo para ver o reenviar');
 }
 
 // Reintenta guardar en Supabase una reserva que quedó solo local (sin ID), sin perder nada de lo ya escrito
@@ -4873,7 +4876,7 @@ async function reintentarGuardarReserva(num) {
   if (!r) return;
   if (r.id) { mostrarToast('Esta reserva ya está guardada en Supabase', 'var(--verde-ok)'); return; }
 
-  mostrarToast('🔄 Reintentando guardar en Supabase...', 'var(--azul-info)');
+  mostrarToast('Reintentando guardar en Supabase...', 'var(--azul-info)');
 
   try {
     // 1. Buscar el cliente por documento, o crearlo si no existe
@@ -4939,10 +4942,10 @@ async function reintentarGuardarReserva(num) {
 
     await guardar('carhelp:reservas', reservas);
     renderReservas(); renderStats();
-    mostrarToast('✅ ¡Listo! La reserva ' + r.num_reserva + ' ya quedó guardada en Supabase.');
+    mostrarToast('¡Listo! La reserva ' + r.num_reserva + ' ya quedó guardada en Supabase.');
   } catch(e) {
     console.error('Error reintentando guardar la reserva:', e);
-    mostrarToast('⚠️ Sigue sin poder guardar: ' + e.message, 'var(--rojo-alerta)');
+    mostrarToast('Sigue sin poder guardar: ' + e.message, 'var(--rojo-alerta)');
   }
 }
 
@@ -4955,7 +4958,7 @@ function abrirModalEditarValores(num) {
   const r = reservas.find(x => x.num_reserva === num);
   if (!r) return;
   if (!r.id) {
-    mostrarToast('⚠️ Esta reserva nunca se guardó en Supabase (quedó solo local). Elimínala y créala de nuevo para poder editarla.', 'var(--rojo-alerta)');
+    mostrarToast('Esta reserva nunca se guardó en Supabase (quedó solo local). Elimínala y créala de nuevo para poder editarla.', 'var(--rojo-alerta)');
     return;
   }
   evReservaActual = r;
@@ -5014,7 +5017,7 @@ async function guardarValoresReserva() {
   const horaInicio = document.getElementById('ev_hora_inicio').value;
   const fechaFin = document.getElementById('ev_fecha_fin').value;
   const horaFin = document.getElementById('ev_hora_fin').value;
-  if (!fechaInicio || !fechaFin) { mostrarToast('⚠️ Completa las fechas de entrega y devolución', '#E05252'); return; }
+  if (!fechaInicio || !fechaFin) { mostrarToast('Completa las fechas de entrega y devolución', '#E05252'); return; }
 
   const tarifa = parseFloat(document.getElementById('ev_tarifa').value) || 0;
   const deposito = parseFloat(document.getElementById('ev_deposito').value) || 0;
@@ -5065,7 +5068,7 @@ async function guardarValoresReserva() {
     } catch(e) { console.warn('No se pudo ajustar el tramo de vehículo:', e.message); }
   } catch(e) {
     console.error('Error guardando los valores de la reserva:', e);
-    mostrarToast('⚠️ No se pudo guardar: ' + e.message, 'var(--rojo-alerta)');
+    mostrarToast('No se pudo guardar: ' + e.message, 'var(--rojo-alerta)');
     return;
   }
 
@@ -5087,20 +5090,20 @@ async function guardarValoresReserva() {
 
   cerrarModal('modal-editar-valores');
   renderReservas(); renderStats(); renderProximas(); renderEnCurso(); renderGanttFlota();
-  mostrarToast('✅ Valores actualizados: ' + r.num_reserva);
+  mostrarToast('Valores actualizados: ' + r.num_reserva);
 }
 
 function renderReservas() {
   const cont = document.getElementById('lista-reservas');
   document.getElementById('reservas-count').textContent = `${reservas.length} reserva(s)`;
   if (reservas.length === 0) {
-    cont.innerHTML = `<div class="estado-vacio"><div class="icono-grande">📋</div><p>Aún no hay reservas registradas.</p></div>`;
+    cont.innerHTML = `<div class="estado-vacio"><div class="icono-grande"></div><p>Aún no hay reservas registradas.</p></div>`;
     return;
   }
   cont.innerHTML = reservas.map(r => `
     <div class="item-card">
       <div class="item-info">
-        <div class="item-titulo">${r.nombre} <span class="num-reserva">${r.num_reserva}</span> ${badgeVencimiento(r)}${!r.id ? ` <span style="background:rgba(224,82,82,0.2);color:var(--rojo-alerta);font-size:0.68rem;font-weight:700;padding:3px 9px;border-radius:20px">⚠️ No guardada en Supabase</span>` : ''}</div>
+        <div class="item-titulo">${r.nombre} <span class="num-reserva">${r.num_reserva}</span> ${badgeVencimiento(r)}${!r.id ? ` <span style="background:rgba(224,82,82,0.2);color:var(--rojo-alerta);font-size:0.68rem;font-weight:700;padding:3px 9px;border-radius:20px">No guardada en Supabase</span>` : ''}</div>
         <div class="item-detalle"><strong>${r.vehiculo}</strong> · ${r.tipo_doc} ${r.num_doc} · ${r.celular}</div>
         <div class="item-detalle">Entrega: ${fmtFechaHora(r.fecha_inicio, r.hora_inicio)} → Devolución: ${fmtFechaHora(r.fecha_fin, r.hora_fin)} · Total: <strong>${formatCOP(r.total)}</strong>${r.abono ? ` · Abono: ${formatCOP(r.abono)} · Saldo: ${formatCOP(r.saldoPendiente != null ? r.saldoPendiente : Math.max(r.total - r.abono, 0))}` : ''}${(r.costoEntrega || r.costoRecibido) ? ` · Entrega/recibido: ${formatCOP((r.costoEntrega||0)+(r.costoRecibido||0))}` : ''}</div>
       </div>
@@ -5111,13 +5114,13 @@ function renderReservas() {
           <option value="entregado" ${r.estado==='entregado'?'selected':''}>Entrega realizada</option>
           <option value="finalizada" ${r.estado==='finalizada'?'selected':''}>Finalizada</option>
         </select>
-        ${r.estado === 'entregado' && r.celular ? `<a class="btn-secundario" style="text-decoration:none;color:#25D366;border-color:#25D366" target="_blank" href="${waLink(r.celular, `Hola ${r.nombre}, te recordamos que la devolución de tu ${r.vehiculo} (reserva ${r.num_reserva}) está programada para ${fmtFechaHora(r.fecha_fin, r.hora_fin)}. Cualquier novedad avísanos. — Car Help`)}">💬 Recordar por WhatsApp</a>` : ''}
-        ${!r.id ? `<button class="btn-primario" style="background:var(--azul-info)" onclick="reintentarGuardarReserva('${r.num_reserva}')">🔄 Reintentar guardar en Supabase</button>` : ''}
-        <button class="btn-secundario" onclick="abrirModalExtenderRenta('${r.num_reserva}')">📅 Extender</button>
-        <button class="btn-secundario" onclick="abrirModalCambiarVehiculo('${r.num_reserva}')">🔄 Cambiar vehículo</button>
-        <button class="btn-secundario" onclick="abrirModalTramosVehiculo('${r.num_reserva}')">🚗 Vehículos por fecha</button>
-        <button class="btn-secundario" onclick="reenviarCorreoReserva('${r.num_reserva}')">📧 Ver / reenviar correo</button>
-        <button class="btn-secundario" onclick="abrirModalEditarValores('${r.num_reserva}')">✏️ Editar valores</button>
+        ${r.estado === 'entregado' && r.celular ? `<a class="btn-secundario" style="text-decoration:none;color:#25D366;border-color:#25D366" target="_blank" href="${waLink(r.celular, `Hola ${r.nombre}, te recordamos que la devolución de tu ${r.vehiculo} (reserva ${r.num_reserva}) está programada para ${fmtFechaHora(r.fecha_fin, r.hora_fin)}. Cualquier novedad avísanos. — Car Help`)}">Recordar por WhatsApp</a>` : ''}
+        ${!r.id ? `<button class="btn-primario" style="background:var(--azul-info)" onclick="reintentarGuardarReserva('${r.num_reserva}')">Reintentar guardar en Supabase</button>` : ''}
+        <button class="btn-secundario" onclick="abrirModalExtenderRenta('${r.num_reserva}')">Extender</button>
+        <button class="btn-secundario" onclick="abrirModalCambiarVehiculo('${r.num_reserva}')">Cambiar vehículo</button>
+        <button class="btn-secundario" onclick="abrirModalTramosVehiculo('${r.num_reserva}')">Vehículos por fecha</button>
+        <button class="btn-secundario" onclick="reenviarCorreoReserva('${r.num_reserva}')">Ver / reenviar correo</button>
+        <button class="btn-secundario" onclick="abrirModalEditarValores('${r.num_reserva}')">Editar valores</button>
         <button class="btn-peligro" onclick="eliminarReserva('${r.num_reserva}')">Eliminar</button>
       </div>
     </div>
@@ -5128,16 +5131,16 @@ async function cambiarEstadoReserva(num, estado) {
   const r = reservas.find(x => x.num_reserva === num);
   if (!r) return;
   if (!r.id) {
-    mostrarToast('⚠️ Esta reserva nunca se guardó en Supabase (quedó solo local). Elimínala y créala de nuevo para poder editarla.', 'var(--rojo-alerta)');
+    mostrarToast('Esta reserva nunca se guardó en Supabase (quedó solo local). Elimínala y créala de nuevo para poder editarla.', 'var(--rojo-alerta)');
     return;
   }
   r.estado = estado;
   // Guardar en Supabase
   try {
     await sbUpdate('ordenes', r.id, { estado });
-    mostrarToast('✅ Estado actualizado: ' + ({pendiente:'Pendiente', confirmada:'Confirmada', entregado:'Entrega realizada', finalizada:'Finalizada'}[estado] || estado));
+    mostrarToast('Estado actualizado: ' + ({pendiente:'Pendiente', confirmada:'Confirmada', entregado:'Entrega realizada', finalizada:'Finalizada'}[estado] || estado));
   } catch(e) {
-    mostrarToast('⚠️ Error guardando en Supabase: ' + e.message, 'var(--rojo-alerta)');
+    mostrarToast('Error guardando en Supabase: ' + e.message, 'var(--rojo-alerta)');
   }
   await guardar('carhelp:reservas', reservas);
   renderStats(); renderEnCurso(); renderProximas(); renderReservas();
@@ -5165,14 +5168,14 @@ async function eliminarReserva(num) {
     }
   } catch(e) {
     console.error('Error eliminando reserva de Supabase:', e);
-    mostrarToast('⚠️ No se pudo eliminar en Supabase: ' + e.message, 'var(--rojo-alerta)');
+    mostrarToast('No se pudo eliminar en Supabase: ' + e.message, 'var(--rojo-alerta)');
     return; // No quitarla localmente si Supabase no la eliminó de verdad
   }
 
   reservas = reservas.filter(x => x.num_reserva !== num);
   await guardar('carhelp:reservas', reservas);
   renderReservas(); renderStats(); renderProximas();
-  mostrarToast('🗑️ Reserva eliminada');
+  mostrarToast('Reserva eliminada');
 }
 
 /* ════════════════════════════════════════════
@@ -5184,7 +5187,7 @@ function abrirModalExtenderRenta(num) {
   const r = reservas.find(x => x.num_reserva === num);
   if (!r) return;
   if (!r.id) {
-    mostrarToast('⚠️ Esta reserva nunca se guardó en Supabase (quedó solo local). Elimínala y créala de nuevo para poder editarla.', 'var(--rojo-alerta)');
+    mostrarToast('Esta reserva nunca se guardó en Supabase (quedó solo local). Elimínala y créala de nuevo para poder editarla.', 'var(--rojo-alerta)');
     return;
   }
   extReservaActual = r;
@@ -5224,9 +5227,9 @@ function calcularExtension() {
   const nuevoTotal = Math.max(r.total + valorExtra, 0);
 
   if (diasExtra > 0) {
-    info.innerHTML = `➕ Se agregan <strong style="color:var(--dorado)">${diasExtra} día(s)</strong> adicionales · Valor sugerido: <strong style="color:var(--dorado)">${formatCOP(valorExtra)}</strong> (puedes ajustarlo abajo)`;
+    info.innerHTML = `Se agregan <strong style="color:var(--dorado)">${diasExtra} día(s)</strong> adicionales · Valor sugerido: <strong style="color:var(--dorado)">${formatCOP(valorExtra)}</strong> (puedes ajustarlo abajo)`;
   } else if (diasExtra < 0) {
-    info.innerHTML = `➖ Estás corrigiendo la devolución a <strong style="color:var(--dorado)">${Math.abs(diasExtra)} día(s) menos</strong> · Se descuenta: <strong style="color:var(--dorado)">${formatCOP(Math.abs(valorExtra))}</strong> (puedes ajustarlo abajo)`;
+    info.innerHTML = `Estás corrigiendo la devolución a <strong style="color:var(--dorado)">${Math.abs(diasExtra)} día(s) menos</strong> · Se descuenta: <strong style="color:var(--dorado)">${formatCOP(Math.abs(valorExtra))}</strong> (puedes ajustarlo abajo)`;
   } else {
     info.innerHTML = `La nueva fecha no cambia el número de períodos ya facturados.`;
   }
@@ -5243,7 +5246,7 @@ function calcularExtension() {
       : [];
     if (fechasRestringidas.length > 0) {
       alertaPP.style.display = 'block';
-      alertaPP.innerHTML = `🚦 Dentro de estos días adicionales, el vehículo tiene <strong>pico y placa</strong> el ` +
+      alertaPP.innerHTML = `Dentro de estos días adicionales, el vehículo tiene <strong>pico y placa</strong> el ` +
         fechasRestringidas.map(f => `<strong>${fmtFecha(f.fecha)}</strong> (${f.ciudad})`).join(', ') +
         `. Considera ajustar el valor adicional de arriba con un descuento, o usa el botón "Cambio provisional de vehículo" para asignarle otro carro ese día.`;
       btnCambioProvisional.style.display = 'inline-flex';
@@ -5278,7 +5281,7 @@ async function confirmarExtensionRenta() {
   if (!r) return;
   const calc = calcularExtension();
   if (!calc) {
-    mostrarToast('⚠️ Selecciona la nueva fecha y hora de devolución', '#E05252');
+    mostrarToast('Selecciona la nueva fecha y hora de devolución', '#E05252');
     return;
   }
   const notasExt = document.getElementById('ext_notas').value.trim();
@@ -5290,7 +5293,7 @@ async function confirmarExtensionRenta() {
   // Puede ser negativo si se está corrigiendo la devolución a una fecha anterior (se descuenta del total).
   const valorExtraFinal = parseFloat(document.getElementById('ext_valor_adicional').value);
   if (isNaN(valorExtraFinal)) {
-    mostrarToast('⚠️ Ingresa un valor adicional válido', '#E05252');
+    mostrarToast('Ingresa un valor adicional válido', '#E05252');
     return;
   }
   const diasTexto = calc.diasExtra >= 0 ? `+${calc.diasExtra}` : `${calc.diasExtra}`;
@@ -5331,7 +5334,7 @@ async function confirmarExtensionRenta() {
     } catch(e) { console.warn('No se pudo actualizar el tramo de vehículo en la extensión:', e.message); }
   } catch(e) {
     console.error('Error guardando extensión en Supabase:', e);
-    mostrarToast('⚠️ Error guardando la extensión en Supabase: ' + e.message, 'var(--rojo-alerta)');
+    mostrarToast('Error guardando la extensión en Supabase: ' + e.message, 'var(--rojo-alerta)');
     return;
   }
 
@@ -5346,7 +5349,7 @@ async function confirmarExtensionRenta() {
 
   // Enviar correo automático con el resumen actualizado
   if (enviarCorreo && r.email) {
-    const asunto = `📅 Ajuste de devolución ${r.num_reserva} — Car Help`;
+    const asunto = `Ajuste de devolución ${r.num_reserva} — Car Help`;
     const cuerpo = `Estimado/a ${r.nombre},
 
 Le confirmamos el ajuste en la fecha de devolución de su renta con Car Help:
@@ -5354,22 +5357,22 @@ Le confirmamos el ajuste en la fecha de devolución de su renta con Car Help:
 ━━━━━━━━━━━━━━━━━━━━━━━━━━
 RESERVA N.° ${r.num_reserva}
 ━━━━━━━━━━━━━━━━━━━━━━━━━━
-🚗 Vehículo:            ${r.vehiculo}
-📅 Nueva devolución:    ${fmtFechaHora(nff, nhf)}
-📊 Días ajustados:      ${diasTexto} día(s)
-💰 Valor del ajuste:    ${formatCOP(valorExtraFinal)}
-💰 Nuevo total:         ${formatCOP(r.total)}
-${abonoExtension > 0 ? `💰 Abono recibido hoy:  ${formatCOP(abonoExtension)}\n` : ''}${nuevoAbonoAcumulado > 0 ? `💰 Total abonado:       ${formatCOP(nuevoAbonoAcumulado)}\n` : ''}💰 Saldo pendiente:     ${formatCOP(r.saldoPendiente)}
+Vehículo:            ${r.vehiculo}
+Nueva devolución:    ${fmtFechaHora(nff, nhf)}
+Días ajustados:      ${diasTexto} día(s)
+Valor del ajuste:    ${formatCOP(valorExtraFinal)}
+Nuevo total:         ${formatCOP(r.total)}
+${abonoExtension > 0 ? `Abono recibido hoy:  ${formatCOP(abonoExtension)}\n` : ''}${nuevoAbonoAcumulado > 0 ? `Total abonado:       ${formatCOP(nuevoAbonoAcumulado)}\n` : ''}Saldo pendiente:     ${formatCOP(r.saldoPendiente)}
 ━━━━━━━━━━━━━━━━━━━━━━━━━━
 
 Gracias por confiar en Car Help.
 
 Equipo Car Help — Pereira, Colombia
-📱 WhatsApp: +57 310 743 6082`;
+WhatsApp: +57 310 743 6082`;
     const enviado = await enviarCorreoDirecto(r.email, asunto, cuerpo);
-    mostrarToast(enviado ? '✅ Devolución ajustada y correo enviado a ' + r.email : '✅ Devolución ajustada (no se pudo enviar el correo automático)');
+    mostrarToast(enviado ? 'Devolución ajustada y correo enviado a ' + r.email : 'Devolución ajustada (no se pudo enviar el correo automático)');
   } else {
-    mostrarToast('✅ Devolución ajustada: ' + diasTexto + ' día(s)');
+    mostrarToast('Devolución ajustada: ' + diasTexto + ' día(s)');
   }
 
   cerrarModal('modal-extender');
@@ -5388,7 +5391,7 @@ async function abrirModalTramosVehiculo(num) {
   const r = reservas.find(x => x.num_reserva === num);
   if (!r) return;
   if (!r.id) {
-    mostrarToast('⚠️ Esta reserva nunca se guardó en Supabase (quedó solo local). Elimínala y créala de nuevo para poder editarla.', 'var(--rojo-alerta)');
+    mostrarToast('Esta reserva nunca se guardó en Supabase (quedó solo local). Elimínala y créala de nuevo para poder editarla.', 'var(--rojo-alerta)');
     return;
   }
   tvReservaActual = r;
@@ -5458,14 +5461,14 @@ async function tvEliminarTramo(id) {
     await sbDelete('historial_vehiculo_orden', id);
   } catch(e) {
     console.error(e);
-    mostrarToast('⚠️ No se pudo eliminar el tramo: ' + e.message, 'var(--rojo-alerta)');
+    mostrarToast('No se pudo eliminar el tramo: ' + e.message, 'var(--rojo-alerta)');
     return;
   }
   historialVehiculos = historialVehiculos.filter(h => h.id !== id);
   await sincronizarVehiculoActualReserva(tvReservaActual);
   await renderTramosVehiculo();
   renderGanttFlota();
-  mostrarToast('🗑️ Tramo eliminado');
+  mostrarToast('Tramo eliminado');
 }
 
 async function guardarTramoVehiculo() {
@@ -5476,8 +5479,8 @@ async function guardarTramoVehiculo() {
   const fi = document.getElementById('tv_fecha_inicio').value;
   const ff = document.getElementById('tv_fecha_fin').value;
 
-  if (!vehiculoId || !fi || !ff) { mostrarToast('⚠️ Completa vehículo, fecha desde y fecha hasta', '#E05252'); return; }
-  if (ff < fi) { mostrarToast('⚠️ La fecha "hasta" debe ser igual o posterior a la fecha "desde"', '#E05252'); return; }
+  if (!vehiculoId || !fi || !ff) { mostrarToast('Completa vehículo, fecha desde y fecha hasta', '#E05252'); return; }
+  if (ff < fi) { mostrarToast('La fecha "hasta" debe ser igual o posterior a la fecha "desde"', '#E05252'); return; }
 
   try {
     if (idTramo) {
@@ -5490,7 +5493,7 @@ async function guardarTramoVehiculo() {
     }
   } catch(e) {
     console.error(e);
-    mostrarToast('⚠️ No se pudo guardar el tramo: ' + e.message, 'var(--rojo-alerta)');
+    mostrarToast('No se pudo guardar el tramo: ' + e.message, 'var(--rojo-alerta)');
     return;
   }
 
@@ -5498,7 +5501,7 @@ async function guardarTramoVehiculo() {
   tvLimpiarForm();
   await renderTramosVehiculo();
   renderGanttFlota();
-  mostrarToast('✅ Tramo guardado');
+  mostrarToast('Tramo guardado');
 }
 
 // Mantiene el vehiculo_id "principal" de la reserva sincronizado con el tramo vigente hoy (o el más reciente)
@@ -5526,7 +5529,7 @@ function abrirModalCambiarVehiculo(num) {
   const r = reservas.find(x => x.num_reserva === num);
   if (!r) return;
   if (!r.id) {
-    mostrarToast('⚠️ Esta reserva nunca se guardó en Supabase (quedó solo local). Elimínala y créala de nuevo para poder editarla.', 'var(--rojo-alerta)');
+    mostrarToast('Esta reserva nunca se guardó en Supabase (quedó solo local). Elimínala y créala de nuevo para poder editarla.', 'var(--rojo-alerta)');
     return;
   }
   cvReservaActual = r;
@@ -5547,11 +5550,11 @@ async function confirmarCambioVehiculo() {
   const r = cvReservaActual;
   if (!r) return;
   const nuevoId = document.getElementById('cv_vehiculo_id').value;
-  if (!nuevoId) { mostrarToast('⚠️ Selecciona un vehículo', '#E05252'); return; }
+  if (!nuevoId) { mostrarToast('Selecciona un vehículo', '#E05252'); return; }
   const nuevoVeh = vehiculos.find(v => v.id === nuevoId);
-  if (!nuevoVeh) { mostrarToast('⚠️ Vehículo no encontrado', '#E05252'); return; }
+  if (!nuevoVeh) { mostrarToast('Vehículo no encontrado', '#E05252'); return; }
   const fechaCambio = document.getElementById('cv_fecha_cambio').value;
-  if (!fechaCambio) { mostrarToast('⚠️ Indica desde qué fecha aplica el cambio', '#E05252'); return; }
+  if (!fechaCambio) { mostrarToast('Indica desde qué fecha aplica el cambio', '#E05252'); return; }
   const vehiculoAnterior = r.vehiculo;
   const vehiculoAnteriorId = r.vehiculo_id;
   const notasCambio = document.getElementById('cv_notas').value.trim();
@@ -5628,7 +5631,7 @@ async function confirmarCambioVehiculo() {
     }
   } catch(e) {
     console.error('Error guardando cambio de vehículo en Supabase:', e);
-    mostrarToast('⚠️ Error guardando el cambio en Supabase: ' + e.message, 'var(--rojo-alerta)');
+    mostrarToast('Error guardando el cambio en Supabase: ' + e.message, 'var(--rojo-alerta)');
     return;
   }
 
@@ -5646,7 +5649,7 @@ async function confirmarCambioVehiculo() {
   renderReservas(); renderStats(); renderProximas(); renderEnCurso();
 
   if (cobroAdicional > 0 && r.email) {
-    const asunto = `🔄 Cambio de vehículo en su reserva ${r.num_reserva} — Car Help`;
+    const asunto = `Cambio de vehículo en su reserva ${r.num_reserva} — Car Help`;
     const cuerpo = `Estimado/a ${r.nombre},
 
 Le informamos que se realizó un cambio de vehículo en su reserva con Car Help:
@@ -5654,22 +5657,22 @@ Le informamos que se realizó un cambio de vehículo en su reserva con Car Help:
 ━━━━━━━━━━━━━━━━━━━━━━━━━━
 RESERVA N.° ${r.num_reserva}
 ━━━━━━━━━━━━━━━━━━━━━━━━━━
-🚗 Vehículo anterior:   ${vehiculoAnterior}
-🚗 Vehículo nuevo:      ${nuevoVeh.nombre}
-📅 Desde:               ${fmtFecha(fechaCambio)}
-${notasCambio ? `📝 Motivo:              ${notasCambio}\n` : ''}💰 Cobro adicional:     ${formatCOP(cobroAdicional)}
-💰 Nuevo total:         ${formatCOP(r.total)}
-💰 Saldo pendiente:     ${formatCOP(r.saldoPendiente)}
+Vehículo anterior:   ${vehiculoAnterior}
+Vehículo nuevo:      ${nuevoVeh.nombre}
+Desde:               ${fmtFecha(fechaCambio)}
+${notasCambio ? `Motivo:              ${notasCambio}\n` : ''}Cobro adicional:     ${formatCOP(cobroAdicional)}
+Nuevo total:         ${formatCOP(r.total)}
+Saldo pendiente:     ${formatCOP(r.saldoPendiente)}
 ━━━━━━━━━━━━━━━━━━━━━━━━━━
 
 Cualquier duda, contáctenos.
 
 Equipo Car Help — Pereira, Colombia
-📱 WhatsApp: +57 310 743 6082`;
+WhatsApp: +57 310 743 6082`;
     const enviado = await enviarCorreoDirecto(r.email, asunto, cuerpo);
-    mostrarToast(enviado ? `✅ Vehículo actualizado y correo enviado a ${r.email}` : `✅ Vehículo actualizado (no se pudo enviar el correo)`);
+    mostrarToast(enviado ? `Vehículo actualizado y correo enviado a ${r.email}` : `Vehículo actualizado (no se pudo enviar el correo)`);
   } else {
-    mostrarToast(`✅ Vehículo actualizado desde ${fmtFecha(fechaCambio)}: ${vehiculoAnterior} → ${nuevoVeh.nombre}`);
+    mostrarToast(`Vehículo actualizado desde ${fmtFecha(fechaCambio)}: ${vehiculoAnterior} → ${nuevoVeh.nombre}`);
   }
 }
 
@@ -5679,7 +5682,7 @@ Equipo Car Help — Pereira, Colombia
 function renderTours() {
   const cont = document.getElementById('lista-tours');
   if (tours.length === 0) {
-    cont.innerHTML = `<div class="estado-vacio"><div class="icono-grande">🌄</div><p>Aún no hay tours configurados. Agrega hasta 3 opciones para el Eje Cafetero.</p></div>`;
+    cont.innerHTML = `<div class="estado-vacio"><div class="icono-grande"></div><p>Aún no hay tours configurados. Agrega hasta 3 opciones para el Eje Cafetero.</p></div>`;
     return;
   }
   cont.innerHTML = tours.map(t => `
@@ -5687,10 +5690,10 @@ function renderTours() {
       <div class="item-info">
         <div class="item-titulo">${t.nombre}</div>
         <div class="item-detalle">${t.descripcion || 'Sin descripción'}</div>
-        <div class="item-detalle">🚗 <strong>${t.vehiculo_nombre || 'Sin vehículo asignado'}</strong> · ⏱ ${t.duracion || '—'} · 💰 ${formatCOP(t.precio)} / persona</div>
+        <div class="item-detalle"><strong>${t.vehiculo_nombre || 'Sin vehículo asignado'}</strong> · ${t.duracion || '—'} · ${formatCOP(t.precio)} / persona</div>
       </div>
       <div class="acciones-fila">
-        <button class="btn-icono" onclick="editarTour('${t.id}')" title="Editar">✏️</button>
+        <button class="btn-icono" onclick="editarTour('${t.id}')" title="Editar"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4Z"/></svg></button>
         <button class="btn-peligro" onclick="eliminarTour('${t.id}')">Eliminar</button>
       </div>
     </div>
@@ -5727,7 +5730,7 @@ function renderFotosTour() {
 async function agregarFotoTour(event) {
   const file = event.target.files[0];
   if (!file) return;
-  mostrarToast('📤 Subiendo foto...', 'var(--azul-info)');
+  mostrarToast('Subiendo foto...', 'var(--azul-info)');
   try {
     const ext = file.name.split('.').pop() || 'jpg';
     const path = `tours/${Date.now()}.${ext}`;
@@ -5744,13 +5747,13 @@ async function agregarFotoTour(event) {
     if (res.ok) {
       tourFotosActuales.push(`${SB_URL}/storage/v1/object/public/entregas-fotos/${path}`);
       renderFotosTour();
-      mostrarToast('✅ Foto agregada');
+      mostrarToast('Foto agregada');
     } else {
-      mostrarToast('⚠️ No se pudo subir la foto', '#E05252');
+      mostrarToast('No se pudo subir la foto', '#E05252');
     }
   } catch(e) {
     console.error(e);
-    mostrarToast('⚠️ No se pudo subir la foto: ' + e.message, '#E05252');
+    mostrarToast('No se pudo subir la foto: ' + e.message, '#E05252');
   }
   document.getElementById('tour_foto_file').value = '';
 }
@@ -5785,7 +5788,7 @@ function editarTour(id) {
 
 async function guardarTour() {
   const nombre = document.getElementById('tour_nombre').value.trim();
-  if (!nombre) { mostrarToast('⚠️ El nombre del tour es obligatorio', '#C9A84C'); return; }
+  if (!nombre) { mostrarToast('El nombre del tour es obligatorio', '#C9A84C'); return; }
   const id = document.getElementById('tour_id').value;
   const vehId = document.getElementById('tour_vehiculo').value;
   const veh = vehiculos.find(v => v.id === vehId);
@@ -5805,13 +5808,13 @@ async function guardarTour() {
       const idx = tours.findIndex(t => t.id === id);
       if (idx >= 0) tours[idx] = { ...datos, id };
     } else {
-      if (tours.length >= 3) { mostrarToast('⚠️ Ya tienes 3 tours configurados.', '#C9A84C'); return; }
+      if (tours.length >= 3) { mostrarToast('Ya tienes 3 tours configurados.', '#C9A84C'); return; }
       const creado = await sbInsert('tours', datos);
       tours.push({ ...datos, id: creado[0]?.id || ('tour_' + Date.now()) });
     }
-    mostrarToast('✅ Tour guardado en Supabase');
+    mostrarToast('Tour guardado en Supabase');
   } catch(e) {
-    mostrarToast('⚠️ Error guardando tour: ' + e.message, 'var(--rojo-alerta)');
+    mostrarToast('Error guardando tour: ' + e.message, 'var(--rojo-alerta)');
   }
   lsSet('carhelp:tours', tours);
   cerrarModal('modal-tour');
@@ -5823,13 +5826,13 @@ async function eliminarTour(id) {
     await sbDelete('tours', id);
   } catch(e) {
     console.error('Error eliminando tour de Supabase:', e);
-    mostrarToast('⚠️ No se pudo eliminar en Supabase: ' + e.message, 'var(--rojo-alerta)');
+    mostrarToast('No se pudo eliminar en Supabase: ' + e.message, 'var(--rojo-alerta)');
     return;
   }
   tours = tours.filter(t => t.id !== id);
   lsSet('carhelp:tours', tours);
   renderTours(); renderToursSelect(); renderStats();
-  mostrarToast('🗑️ Tour eliminado');
+  mostrarToast('Tour eliminado');
 }
 
 function actualizarVehiculoTour() {
@@ -5858,7 +5861,7 @@ async function generarReservaTour() {
   if (!tourId) faltantes.push('Tour');
   if (!fecha) faltantes.push('Fecha');
   if (faltantes.length > 0) {
-    mostrarToast('⚠️ Faltan campos obligatorios: ' + faltantes.join(', '), '#E05252');
+    mostrarToast('Faltan campos obligatorios: ' + faltantes.join(', '), '#E05252');
     return;
   }
 
@@ -5916,14 +5919,14 @@ async function generarReservaTour() {
       valor: total,
       notas: `Reserva ${numReserva}`,
     });
-    mostrarToast('✅ Tour reservado en Supabase: ' + numReserva);
+    mostrarToast('Tour reservado en Supabase: ' + numReserva);
   } catch(e) {
     console.error('Error guardando en Supabase:', e);
-    mostrarToast('⚠️ ALERTA: esta reserva NO se guardó en la nube, solo en este dispositivo: ' + numReserva + ' — ' + e.message, 'var(--rojo-alerta)');
+    mostrarToast('ALERTA: esta reserva NO se guardó en la nube, solo en este dispositivo: ' + numReserva + ' — ' + e.message, 'var(--rojo-alerta)');
   }
   lsSet('carhelp:reservas_tour', reservasTour);
 
-  const asunto = `🌄 Confirmación Tour VIP ${numReserva} — Car Help`;
+  const asunto = `Confirmación Tour VIP ${numReserva} — Car Help`;
   const cuerpo = `Estimado/a ${nombre},
 
 ¡Gracias por reservar con Car Help! Confirmamos los detalles de su experiencia VIP por el Eje Cafetero:
@@ -5931,13 +5934,13 @@ async function generarReservaTour() {
 ━━━━━━━━━━━━━━━━━━━━━━━━━━
 RESERVA N.° ${numReserva}
 ━━━━━━━━━━━━━━━━━━━━━━━━━━
-🌄 Tour:        ${tour.nombre}
-📝 Itinerario:  ${tour.descripcion || 'Detalles a confirmar'}
-🚗 Vehículo:    ${tour.vehiculo_nombre || 'Por asignar'}
-📅 Fecha:       ${fmtFecha(fecha)}
-🕐 Hora recogida: ${hora}
-⏱ Duración:    ${tour.duracion || 'Por confirmar'}
-👥 Personas:    ${personas}
+Tour:        ${tour.nombre}
+Itinerario:  ${tour.descripcion || 'Detalles a confirmar'}
+Vehículo:    ${tour.vehiculo_nombre || 'Por asignar'}
+Fecha:       ${fmtFecha(fecha)}
+Hora recogida: ${hora}
+Duración:    ${tour.duracion || 'Por confirmar'}
+Personas:    ${personas}
 
 ━━━━━━━━━━━━━━━━━━━━━━━━━━
 PAGO
@@ -5952,7 +5955,7 @@ Nuestro conductor lo contactará el día anterior para confirmar el punto de rec
 ¡Esperamos que disfrute esta experiencia!
 
 Equipo Car Help — Turismo VIP
-📱 WhatsApp: +57 310 743 6082`;
+WhatsApp: +57 310 743 6082`;
 
   document.getElementById('tc-para').textContent = email;
   document.getElementById('tc-asunto').textContent = asunto;
@@ -5963,18 +5966,18 @@ Equipo Car Help — Turismo VIP
   registrarCorreoEnviado('tour', numReserva, email, asunto, cuerpo, 'generado');
 
   renderReservasTour();
-  mostrarToast('✅ Tour reservado: ' + numReserva);
+  mostrarToast('Tour reservado: ' + numReserva);
 }
 
 function copiarCorreoTour() {
   const txt = document.getElementById('tc-cuerpo').textContent;
-  navigator.clipboard.writeText(txt).then(() => mostrarToast('📋 Texto copiado'));
+  navigator.clipboard.writeText(txt).then(() => mostrarToast('Texto copiado'));
 }
 
 function renderReservasTour() {
   const cont = document.getElementById('lista-reservas-tour');
   if (reservasTour.length === 0) {
-    cont.innerHTML = `<div class="estado-vacio"><div class="icono-grande">🌄</div><p>Aún no hay reservas de tours.</p></div>`;
+    cont.innerHTML = `<div class="estado-vacio"><div class="icono-grande"></div><p>Aún no hay reservas de tours.</p></div>`;
     return;
   }
   cont.innerHTML = reservasTour.map(r => `
@@ -5994,13 +5997,13 @@ async function eliminarReservaTour(num) {
     if (r?.id) await sbDelete('reservas_tour', r.id);
   } catch(e) {
     console.error('Error eliminando de Supabase:', e);
-    mostrarToast('⚠️ No se pudo eliminar en Supabase: ' + e.message, 'var(--rojo-alerta)');
+    mostrarToast('No se pudo eliminar en Supabase: ' + e.message, 'var(--rojo-alerta)');
     return;
   }
   reservasTour = reservasTour.filter(r => r.num_reserva !== num);
   lsSet('carhelp:reservas_tour', reservasTour);
   renderReservasTour();
-  mostrarToast('🗑️ Eliminado');
+  mostrarToast('Eliminado');
 }
 
 /* ════════════════════════════════════════════
@@ -6028,7 +6031,7 @@ async function generarSeguridad() {
   if (!destino) faltantes.push('Destino');
   if (!fecha) faltantes.push('Fecha');
   if (faltantes.length > 0) {
-    mostrarToast('⚠️ Faltan campos obligatorios: ' + faltantes.join(', '), '#E05252');
+    mostrarToast('Faltan campos obligatorios: ' + faltantes.join(', '), '#E05252');
     return;
   }
 
@@ -6094,14 +6097,14 @@ async function generarSeguridad() {
         notas: `Reserva ${numReserva}`,
       });
     }
-    mostrarToast('✅ Servicio de seguridad guardado: ' + numReserva);
+    mostrarToast('Servicio de seguridad guardado: ' + numReserva);
   } catch(e) {
     console.error('Error guardando en Supabase:', e);
-    mostrarToast('⚠️ ALERTA: esta solicitud NO se guardó en la nube, solo en este dispositivo: ' + numReserva + ' — ' + e.message, 'var(--rojo-alerta)');
+    mostrarToast('ALERTA: esta solicitud NO se guardó en la nube, solo en este dispositivo: ' + numReserva + ' — ' + e.message, 'var(--rojo-alerta)');
   }
   lsSet('carhelp:seguridad', solicitudesSeguridad);
 
-  const asunto = `🛡️ Confirmación servicio de seguridad ${numReserva} — Car Help`;
+  const asunto = `Confirmación servicio de seguridad ${numReserva} — Car Help`;
   const cuerpo = `Estimado/a ${nombre},
 
 Confirmamos los detalles de su servicio de transporte y seguridad con Car Help:
@@ -6109,11 +6112,11 @@ Confirmamos los detalles de su servicio de transporte y seguridad con Car Help:
 ━━━━━━━━━━━━━━━━━━━━━━━━━━
 SOLICITUD N.° ${numReserva}
 ━━━━━━━━━━━━━━━━━━━━━━━━━━
-📍 Origen:        ${origen}
-📍 Destino:       ${destino}
-📅 Fecha:         ${fmtFecha(fecha)}
-🕐 Hora de salida: ${hora}
-🚗 Vehículo:      ${vehiculo}
+Origen:        ${origen}
+Destino:       ${destino}
+Fecha:         ${fmtFecha(fecha)}
+Hora de salida: ${hora}
+Vehículo:      ${vehiculo}
 
 ━━━━━━━━━━━━━━━━━━━━━━━━━━
 NIVEL DE SEGURIDAD
@@ -6126,7 +6129,7 @@ ${tarifa > 0 ? `Tarifa estimada: ${formatCOP(tarifa)}\n${abono > 0 ? `Abono reci
 Nuestro equipo de operaciones confirmará los detalles finales antes del servicio.
 
 Equipo Car Help — Seguridad y Transporte
-📱 WhatsApp: +57 310 743 6082`;
+WhatsApp: +57 310 743 6082`;
 
   document.getElementById('sc-para').textContent = email;
   document.getElementById('sc-asunto').textContent = asunto;
@@ -6137,18 +6140,18 @@ Equipo Car Help — Seguridad y Transporte
   registrarCorreoEnviado('seguridad', numReserva, email, asunto, cuerpo, 'generado');
 
   renderSeguridad();
-  mostrarToast('✅ Solicitud creada: ' + numReserva);
+  mostrarToast('Solicitud creada: ' + numReserva);
 }
 
 function copiarCorreoSeguridad() {
   const txt = document.getElementById('sc-cuerpo').textContent;
-  navigator.clipboard.writeText(txt).then(() => mostrarToast('📋 Texto copiado'));
+  navigator.clipboard.writeText(txt).then(() => mostrarToast('Texto copiado'));
 }
 
 function renderSeguridad() {
   const cont = document.getElementById('lista-seguridad');
   if (solicitudesSeguridad.length === 0) {
-    cont.innerHTML = `<div class="estado-vacio"><div class="icono-grande">🛡️</div><p>Aún no hay solicitudes registradas.</p></div>`;
+    cont.innerHTML = `<div class="estado-vacio"><div class="icono-grande"></div><p>Aún no hay solicitudes registradas.</p></div>`;
     return;
   }
   cont.innerHTML = solicitudesSeguridad.map(s => `
@@ -6169,13 +6172,13 @@ async function eliminarSeguridad(num) {
     if (s?.id) await sbDelete('solicitudes_seguridad', s.id);
   } catch(e) {
     console.error('Error eliminando de Supabase:', e);
-    mostrarToast('⚠️ No se pudo eliminar en Supabase: ' + e.message, 'var(--rojo-alerta)');
+    mostrarToast('No se pudo eliminar en Supabase: ' + e.message, 'var(--rojo-alerta)');
     return;
   }
   solicitudesSeguridad = solicitudesSeguridad.filter(s => s.num_reserva !== num);
   lsSet('carhelp:seguridad', solicitudesSeguridad);
   renderSeguridad();
-  mostrarToast('🗑️ Eliminado');
+  mostrarToast('Eliminado');
 }
 
 /* ════════════════════════════════════════════
@@ -6190,7 +6193,7 @@ async function cargarSolicitudes() {
 function renderSolicitudes() {
   const cont = document.getElementById('lista-solicitudes');
   if (solicitudesClientes.length === 0) {
-    cont.innerHTML = `<div class="estado-vacio"><div class="icono-grande">📥</div><p>Aún no se han recibido solicitudes de clientes.</p></div>`;
+    cont.innerHTML = `<div class="estado-vacio"><div class="icono-grande"></div><p>Aún no se han recibido solicitudes de clientes.</p></div>`;
     return;
   }
   cont.innerHTML = solicitudesClientes.map((s, idx) => `
@@ -6233,8 +6236,8 @@ function generarMensajeLink() {
 }
 function copiarMensajeLink() {
   const txt = document.getElementById('link-mensaje').value;
-  if (!txt) { mostrarToast('⚠️ Primero genera el mensaje', '#C9A84C'); return; }
-  navigator.clipboard.writeText(txt).then(() => mostrarToast('📋 Mensaje copiado'));
+  if (!txt) { mostrarToast('Primero genera el mensaje', '#C9A84C'); return; }
+  navigator.clipboard.writeText(txt).then(() => mostrarToast('Mensaje copiado'));
 }
 
 function abrirModalLinkCliente() {
@@ -6246,7 +6249,7 @@ function generarYCopiarLink2() {
   const num = document.getElementById('link2-num-reserva').value.trim();
   const msg = construirMensajeLink(num);
   document.getElementById('link2-mensaje').value = msg;
-  navigator.clipboard.writeText(msg).then(() => mostrarToast('📋 Mensaje copiado'));
+  navigator.clipboard.writeText(msg).then(() => mostrarToast('Mensaje copiado'));
 }
 
 function construirMensajeLink(num) {
@@ -6291,11 +6294,11 @@ async function guardarUsuario() {
   const rol = document.getElementById('u_rol').value;
 
   if (!nombre || !usuario || !pass) {
-    mostrarToast('⚠️ Completa todos los campos', '#E05252');
+    mostrarToast('Completa todos los campos', '#E05252');
     return;
   }
   if (usuarios.find(u => u.usuario === usuario)) {
-    mostrarToast('⚠️ Ese nombre de usuario ya existe', '#E05252');
+    mostrarToast('Ese nombre de usuario ya existe', '#E05252');
     return;
   }
 
@@ -6310,10 +6313,10 @@ async function guardarUsuario() {
       rol: rol === 'administrador' ? 'administrador' : 'colaborador',
       activo: true
     });
-    mostrarToast('✅ Usuario creado en Supabase');
+    mostrarToast('Usuario creado en Supabase');
   } catch(e) {
     console.error('Error creando usuario en Supabase:', e);
-    mostrarToast('⚠️ Usuario creado solo localmente', '#BA7517');
+    mostrarToast('Usuario creado solo localmente', '#BA7517');
   }
 
   usuarios.push(nuevoUsuario);
@@ -6323,7 +6326,7 @@ async function guardarUsuario() {
 }
 
 async function eliminarUsuario(idx) {
-  if (usuarios.length <= 1) { mostrarToast('⚠️ Debe existir al menos un usuario', '#E05252'); return; }
+  if (usuarios.length <= 1) { mostrarToast('Debe existir al menos un usuario', '#E05252'); return; }
   const u = usuarios[idx];
 
   try {
@@ -6336,7 +6339,7 @@ async function eliminarUsuario(idx) {
   usuarios.splice(idx, 1);
   lsSet('carhelp:usuarios', usuarios);
   renderUsuarios();
-  mostrarToast('🗑️ Usuario eliminado');
+  mostrarToast('Usuario eliminado');
 }
 
 
@@ -6558,7 +6561,7 @@ function epAbrirCaptura(id, label, tipo) {
           el.classList.add('done');
           var nameEl = el.querySelector('div div:first-child');
           var esImagen = file.type.startsWith('image/');
-          if (nameEl) nameEl.textContent = '✅ ' + label;
+          if (nameEl) nameEl.textContent = '' + label;
           // Mostrar miniatura si es imagen
           if (esImagen) {
             var thumb = el.querySelector('.doc-thumb');
@@ -6571,7 +6574,7 @@ function epAbrirCaptura(id, label, tipo) {
             thumb.src = e.target.result;
           } else {
             var nameEl2 = el.querySelector('div div:last-child');
-            if (nameEl2) nameEl2.textContent = '📄 ' + file.name;
+            if (nameEl2) nameEl2.textContent = '' + file.name;
           }
         }
       }
@@ -6686,7 +6689,7 @@ async function epCompletar() {
     if (emailCliente) {
       btn.textContent = 'Enviando correo...';
       var fotosHTML = fotosSubidas.length > 0
-        ? `<p style="color:#888;font-size:13px">📷 Se registraron ${fotosSubidas.length} foto(s) del vehículo en el momento de la entrega.</p>`
+        ? `<p style="color:#888;font-size:13px">Se registraron ${fotosSubidas.length} foto(s) del vehículo en el momento de la entrega.</p>`
         : '';
 
       var cuerpo = `Estimado/a ${epOrder.nombre},
@@ -6695,26 +6698,26 @@ async function epCompletar() {
 
 A continuación encontrarás el resumen de tu entrega:
 
-🚗 Vehículo: ${epOrder.vehiculo} · Placa: ${epOrder.placa}
-📋 N° de orden: ${ordenNum}
-⛽ Combustible: ${epFuelPct}%
-📅 Fecha y hora de entrega: ${now.toLocaleString('es-CO')}
-${obs ? `📝 Observaciones: ${obs}` : ''}
+Vehículo: ${epOrder.vehiculo} · Placa: ${epOrder.placa}
+N° de orden: ${ordenNum}
+Combustible: ${epFuelPct}%
+Fecha y hora de entrega: ${now.toLocaleString('es-CO')}
+${obs ? `Observaciones: ${obs}` : ''}
 
 ━━━━━━━━━━━━━━━━━━━━━━━━━━━━
 RECOMENDACIONES PARA TU VIAJE
 ━━━━━━━━━━━━━━━━━━━━━━━━━━━━
-✅ Respeta las normas de tránsito y los límites de velocidad.
-✅ El vehículo debe ser devuelto con el mismo nivel de combustible.
-✅ En caso de accidente o incidente, notifica de inmediato al +57 310 743 6082.
-✅ Está prohibido fumar dentro del vehículo.
-✅ Para más información visita nuestra web: carhelp.com.co
+Respeta las normas de tránsito y los límites de velocidad.
+El vehículo debe ser devuelto con el mismo nivel de combustible.
+En caso de accidente o incidente, notifica de inmediato al +57 310 743 6082.
+Está prohibido fumar dentro del vehículo.
+Para más información visita nuestra web: carhelp.com.co
 
 ¡Que tengas un excelente viaje! Estamos a tu disposición para cualquier consulta.
 
 Con aprecio,
 El equipo de Car Help S.A.S
-📞 310 743 6082 · reservascarhelp@gmail.com
+310 743 6082 · reservascarhelp@gmail.com
 
 ${fotosSubidas.length > 0 ? `
 ━━━━━━━━━━━━━━━━━━━━━━━━━━━━
@@ -6729,7 +6732,7 @@ ${fotosSubidas.map(f => `${f.label}: ${f.url}`).join('\n')}
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({
             para: emailCliente,
-            asunto: `✅ Entrega confirmada · ${epOrder.vehiculo} · Orden ${ordenNum} · Car Help`,
+            asunto: `Entrega confirmada · ${epOrder.vehiculo} · Orden ${ordenNum} · Car Help`,
             cuerpo,
             fotosUrls: fotosSubidas.map(f => ({ label: f.label, url: f.url })),
           })
@@ -6754,8 +6757,8 @@ ${fotosSubidas.map(f => `${f.label}: ${f.url}`).join('\n')}
     // 4. Mostrar pantalla de éxito
     document.getElementById('ep-done-ref').textContent = ordenNum;
     document.getElementById('ep-done-hora').textContent = now.toLocaleTimeString('es-CO', {hour:'2-digit', minute:'2-digit'});
-    document.getElementById('ep-done-email').textContent = correoEnviado ? `✅ Enviado a ${emailCliente}` : (emailCliente ? '⚠️ No se pudo enviar' : 'Sin correo');
-    mostrarToast('✅ Entrega registrada: ' + ordenNum);
+    document.getElementById('ep-done-email').textContent = correoEnviado ? `Enviado a ${emailCliente}` : (emailCliente ? 'No se pudo enviar' : 'Sin correo');
+    mostrarToast('Entrega registrada: ' + ordenNum);
     epGo('ep-done');
 
   } catch(e) {
@@ -6795,7 +6798,7 @@ async function abrirContabilidad() {
 
 async function cargarMovimientosContables() {
   const tbody = document.getElementById('tabla-movimientos');
-  tbody.innerHTML = `<tr><td colspan="7"><div class="estado-vacio"><div class="icono-grande">⏳</div><p>Cargando...</p></div></td></tr>`;
+  tbody.innerHTML = `<tr><td colspan="7"><div class="estado-vacio"><div class="icono-grande"></div><p>Cargando...</p></div></td></tr>`;
 
   const desde = document.getElementById('ct-filtro-desde').value;
   const hasta = document.getElementById('ct-filtro-hasta').value;
@@ -6807,7 +6810,7 @@ async function cargarMovimientosContables() {
     movimientosContables = await sbSelect('movimientos_contables', query);
   } catch(e) {
     console.error('Error cargando movimientos:', e);
-    tbody.innerHTML = `<tr><td colspan="7"><div class="estado-vacio"><div class="icono-grande">⚠️</div><p>Error cargando movimientos. Verifica la conexión a Supabase.</p></div></td></tr>`;
+    tbody.innerHTML = `<tr><td colspan="7"><div class="estado-vacio"><div class="icono-grande"></div><p>Error cargando movimientos. Verifica la conexión a Supabase.</p></div></td></tr>`;
     return;
   }
 
@@ -6839,7 +6842,7 @@ function renderTablaMovimientos() {
   document.getElementById('ct-movs-count').textContent = movimientosContables.length + ' movimientos';
 
   if (movimientosContables.length === 0) {
-    tbody.innerHTML = `<tr><td colspan="7"><div class="estado-vacio"><div class="icono-grande">💰</div><p>No hay movimientos en el rango seleccionado.</p></div></td></tr>`;
+    tbody.innerHTML = `<tr><td colspan="7"><div class="estado-vacio"><div class="icono-grande"></div><p>No hay movimientos en el rango seleccionado.</p></div></td></tr>`;
     return;
   }
 
@@ -6892,8 +6895,8 @@ async function guardarMovimientoContable() {
   const notas = document.getElementById('ct_notas').value.trim();
   const asume = document.getElementById('ct_asume')?.value || 'empresa';
 
-  if (!concepto) { mostrarToast('⚠️ Ingresa el concepto del movimiento', '#E05252'); return; }
-  if (!valor) { mostrarToast('⚠️ Ingresa el valor del movimiento', '#E05252'); return; }
+  if (!concepto) { mostrarToast('Ingresa el concepto del movimiento', '#E05252'); return; }
+  if (!valor) { mostrarToast('Ingresa el valor del movimiento', '#E05252'); return; }
 
   let facturaUrl = null;
   if (ctFacturaArchivo) {
@@ -6923,10 +6926,10 @@ async function guardarMovimientoContable() {
       asume: vehiculo_id ? asume : null,
       factura_url: facturaUrl
     });
-    mostrarToast('✅ Movimiento registrado');
+    mostrarToast('Movimiento registrado');
   } catch(e) {
     console.error('Error guardando movimiento:', e);
-    mostrarToast('⚠️ No se pudo guardar el movimiento', '#E05252');
+    mostrarToast('No se pudo guardar el movimiento', '#E05252');
     return;
   }
 
@@ -6956,10 +6959,10 @@ async function eliminarMovimientoContable(id) {
     }
 
     await sbDelete('movimientos_contables', id);
-    mostrarToast('🗑️ Movimiento eliminado');
+    mostrarToast('Movimiento eliminado');
   } catch(e) {
     console.error('Error eliminando movimiento:', e);
-    mostrarToast('⚠️ No se pudo eliminar: ' + e.message, 'var(--rojo-alerta)');
+    mostrarToast('No se pudo eliminar: ' + e.message, 'var(--rojo-alerta)');
     return;
   }
   await cargarMovimientosContables();
@@ -7060,7 +7063,7 @@ async function renderLiquidaciones() {
   const relevantes = vehiculos.filter(v => v.procedencia === 'propietario' || v.procedencia === 'aliado');
 
   if (relevantes.length === 0) {
-    cont.innerHTML = `<div class="estado-vacio"><div class="icono-grande">🚙</div><p>No hay vehículos de propietarios o aliados registrados. Configura la procedencia desde el perfil del vehículo.</p></div>`;
+    cont.innerHTML = `<div class="estado-vacio"><div class="icono-grande"></div><p>No hay vehículos de propietarios o aliados registrados. Configura la procedencia desde el perfil del vehículo.</p></div>`;
     document.getElementById('ct-pendiente-liquidar').textContent = '$ 0';
     return;
   }
@@ -7080,7 +7083,7 @@ async function renderLiquidaciones() {
           <div class="item-info">
             <div class="item-titulo">${v.nombre} ${v.placa ? '('+v.placa+')' : ''} <span class="num-reserva">Aliado</span></div>
             <div class="item-detalle">Aliado: <strong>${v.aliadoNombre || 'Sin definir'}</strong> · Tarifa por día: <strong>${formatCOP(v.aliadoTarifaDia || 0)}</strong></div>
-            <div class="item-detalle" style="color:var(--verde-ok)">✅ No hay rentas finalizadas pendientes por liquidar</div>
+            <div class="item-detalle" style="color:var(--verde-ok)">No hay rentas finalizadas pendientes por liquidar</div>
           </div>
         </div>`;
       }
@@ -7171,7 +7174,7 @@ async function renderLiquidaciones() {
         <div class="item-info">
           <div class="item-titulo">${v.nombre} ${v.placa ? '('+v.placa+')' : ''} <span class="num-reserva">Propietario</span></div>
           <div class="item-detalle">Propietario: <strong>${v.propietarioNombre || 'Sin definir'}</strong> · Período: <strong>${periodoLabel}</strong></div>
-          <div class="item-detalle" style="color:var(--verde-ok)">✅ Sin rentas en este período — no hay nada que liquidar</div>
+          <div class="item-detalle" style="color:var(--verde-ok)">Sin rentas en este período — no hay nada que liquidar</div>
         </div>
       </div>`;
     }
@@ -7190,7 +7193,7 @@ async function renderLiquidaciones() {
       </div>
       <div style="text-align:right">
         <div style="font-family:'Syne',sans-serif;font-weight:800;font-size:1.1rem;color:${yaLiquidado ? 'var(--verde-ok)' : 'var(--dorado-suave)'}">${formatCOP(montoMostrado)}</div>
-        <div style="font-size:0.7rem;color:var(--blanco-suave);margin-bottom:6px">${yaLiquidado ? '✅ liquidado' : 'por liquidar'}</div>
+        <div style="font-size:0.7rem;color:var(--blanco-suave);margin-bottom:6px">${yaLiquidado ? 'liquidado' : 'por liquidar'}</div>
       </div>
     </div>`;
   }));
@@ -7244,14 +7247,14 @@ function renderComprobantesPago() {
   }
   cont.innerHTML = liqComprobantesTrabajo.map((c, i) => `
     <div style="display:flex;justify-content:space-between;align-items:center;background:var(--gris-oscuro);border:1px solid var(--borde);border-radius:8px;padding:8px 10px;margin-bottom:6px;font-size:0.78rem">
-      <span>${fmtFecha(c.fecha)}${c.valor ? ` — ${formatCOP(c.valor)}` : ''} — <a href="${c.url}" target="_blank" style="color:var(--dorado-suave)">📎 ver comprobante</a></span>
+      <span>${fmtFecha(c.fecha)}${c.valor ? ` — ${formatCOP(c.valor)}` : ''} — <a href="${c.url}" target="_blank" style="color:var(--dorado-suave)">ver comprobante</a></span>
       <button class="btn-peligro" style="font-size:0.68rem;padding:3px 8px" onclick="quitarComprobantePago(${i})">✕</button>
     </div>
   `).join('');
 }
 
 async function agregarComprobantePago() {
-  if (!dlComprobanteArchivo) { mostrarToast('⚠️ Selecciona el archivo del comprobante', '#E05252'); return; }
+  if (!dlComprobanteArchivo) { mostrarToast('Selecciona el archivo del comprobante', '#E05252'); return; }
   const valor = parseFloat(document.getElementById('dl_comprobante_valor').value) || 0;
   const fecha = document.getElementById('dl_comprobante_fecha').value || soloFecha(new Date());
 
@@ -7272,7 +7275,7 @@ async function agregarComprobantePago() {
     if (res.ok) url = `${SB_URL}/storage/v1/object/public/entregas-fotos/${path}`;
   } catch(e) { console.warn('Error subiendo el comprobante:', e.message); }
 
-  if (!url) { mostrarToast('⚠️ No se pudo subir el comprobante', '#E05252'); return; }
+  if (!url) { mostrarToast('No se pudo subir el comprobante', '#E05252'); return; }
 
   liqComprobantesTrabajo.push({ url, valor, fecha });
   document.getElementById('dl_comprobante_valor').value = '';
@@ -7280,7 +7283,7 @@ async function agregarComprobantePago() {
   document.getElementById('dl_comprobante_preview').style.display = 'none';
   dlComprobanteArchivo = null;
   renderComprobantesPago();
-  mostrarToast('✅ Comprobante agregado');
+  mostrarToast('Comprobante agregado');
 }
 
 function quitarComprobantePago(idx) {
@@ -7294,7 +7297,7 @@ async function abrirHistorialLiquidaciones() {
   if (!ctx) return;
   const v = ctx.vehiculo;
   document.getElementById('hl-vehiculo-nombre').textContent = `${v.nombre} ${v.placa ? '('+v.placa+')' : ''}`;
-  document.getElementById('hl-lista').innerHTML = '<div class="estado-vacio"><div class="icono-grande">📜</div><p>Cargando...</p></div>';
+  document.getElementById('hl-lista').innerHTML = '<div class="estado-vacio"><div class="icono-grande"></div><p>Cargando...</p></div>';
   abrirModal('modal-historial-liquidaciones');
 
   let historial = [];
@@ -7306,7 +7309,7 @@ async function abrirHistorialLiquidaciones() {
   }
 
   if (historial.length === 0) {
-    document.getElementById('hl-lista').innerHTML = '<div class="estado-vacio"><div class="icono-grande">📜</div><p>Aún no hay liquidaciones registradas para este vehículo.</p></div>';
+    document.getElementById('hl-lista').innerHTML = '<div class="estado-vacio"><div class="icono-grande"></div><p>Aún no hay liquidaciones registradas para este vehículo.</p></div>';
     return;
   }
 
@@ -7319,12 +7322,12 @@ async function abrirHistorialLiquidaciones() {
         <div>
           <strong style="color:var(--dorado-suave)">${fmtFecha(h.periodo_inicio)} → ${fmtFecha(h.periodo_fin)}</strong>
           <div style="font-size:0.72rem;color:var(--blanco-suave);margin-top:2px">
-            ${h.correo_enviado ? `📧 Enviado a ${h.correo_destino || '—'}` : '⚠️ No se envió correo'}${ajustesCount > 0 ? ` · ${ajustesCount} cuadre(s)` : ''}${(h.comprobantes_pago || []).length > 0 ? ` · ${(h.comprobantes_pago || []).length} comprobante(s) de pago` : ''}
+            ${h.correo_enviado ? `Enviado a ${h.correo_destino || '—'}` : 'No se envió correo'}${ajustesCount > 0 ? ` · ${ajustesCount} cuadre(s)` : ''}${(h.comprobantes_pago || []).length > 0 ? ` · ${(h.comprobantes_pago || []).length} comprobante(s) de pago` : ''}
           </div>
         </div>
         <div style="text-align:right">
           <div style="font-family:'Syne',sans-serif;font-weight:800;color:var(--verde-ok)">${formatCOP(monto)}</div>
-          ${h.correo_destino ? `<button class="btn-secundario" style="font-size:0.68rem;padding:4px 9px;margin-top:4px" onclick="reenviarCorreoDesdeHistorial('${h.id}')">📧 Reenviar</button>` : ''}
+          ${h.correo_destino ? `<button class="btn-secundario" style="font-size:0.68rem;padding:4px 9px;margin-top:4px" onclick="reenviarCorreoDesdeHistorial('${h.id}')">Reenviar</button>` : ''}
         </div>
       </div>
     </div>`;
@@ -7339,10 +7342,10 @@ async function reenviarCorreoDesdeHistorial(liquidacionId) {
     const regs = await sbSelect('liquidaciones', `&id=eq.${liquidacionId}`);
     registro = regs[0] || null;
   } catch(e) {}
-  if (!registro) { mostrarToast('⚠️ No se pudo cargar esa liquidación', '#E05252'); return; }
+  if (!registro) { mostrarToast('No se pudo cargar esa liquidación', '#E05252'); return; }
 
   const v = vehiculos.find(x => x.id === registro.vehiculo_id);
-  if (!v) { mostrarToast('⚠️ Vehículo no encontrado', '#E05252'); return; }
+  if (!v) { mostrarToast('Vehículo no encontrado', '#E05252'); return; }
 
   const nombreDest = v.procedencia === 'propietario' ? (v.propietarioNombre || 'Propietario') : (v.aliadoNombre || 'Aliado');
   const periodoLabel = `${fmtFecha(registro.periodo_inicio)} al ${fmtFecha(registro.periodo_fin)}`;
@@ -7373,14 +7376,14 @@ ${comprobantes.length > 0 ? 'El pago ya fue realizado; puede ver el/los comproba
 Gracias por confiar su vehículo a Car Help.
 
 Equipo Car Help — Pereira, Colombia
-📱 WhatsApp: +57 310 743 6082`;
+WhatsApp: +57 310 743 6082`;
 
   const asuntoCorreo = `Liquidación ${v.nombre} — Período ${fmtFecha(registro.periodo_inicio)} al ${fmtFecha(registro.periodo_fin)}`;
   const correoDestino = registro.correo_destino;
   if (correoDestino) await enviarCorreoDirecto(correoDestino, asuntoCorreo, cuerpo);
   await enviarCorreoDirecto('rdacarhelp@gmail.com', asuntoCorreo, cuerpo);
 
-  mostrarToast('📧 Correo reenviado con la información más reciente (incluyendo comprobantes)');
+  mostrarToast('Correo reenviado con la información más reciente (incluyendo comprobantes)');
 }
 
 function recalcularMontoAliadoSeleccion() {
@@ -7415,7 +7418,7 @@ async function abrirDetalleLiquidacion(vehiculoId) {
 
   const listaGastosHtml = (gastosListaPropietario && gastosListaPropietario.length > 0)
     ? '<div style="margin-top:8px">' + gastosListaPropietario.map(g =>
-        `<div style="font-size:0.75rem;color:var(--blanco-suave);margin-top:2px">• ${g.descripcion || g.tipo}: ${formatCOP(g.valor)}${g.factura_url ? ` — <a href="${g.factura_url}" target="_blank" style="color:var(--dorado-suave)">📎 ver factura</a>` : ''}</div>`
+        `<div style="font-size:0.75rem;color:var(--blanco-suave);margin-top:2px">• ${g.descripcion || g.tipo}: ${formatCOP(g.valor)}${g.factura_url ? ` — <a href="${g.factura_url}" target="_blank" style="color:var(--dorado-suave)">ver factura</a>` : ''}</div>`
       ).join('') + '</div>'
     : '';
 
@@ -7455,7 +7458,7 @@ async function abrirDetalleLiquidacion(vehiculoId) {
   renderComprobantesPago();
 
   document.getElementById('dl-estado-envio').innerHTML = registro
-    ? `📧 Ya se ${registro.correo_enviado ? 'envió' : 'registró'} esta liquidación${registro.correo_destino ? ' a ' + registro.correo_destino : ''}. Guardar aquí actualizará el registro y reenviará el correo con el valor corregido.`
+    ? `Ya se ${registro.correo_enviado ? 'envió' : 'registró'} esta liquidación${registro.correo_destino ? ' a ' + registro.correo_destino : ''}. Guardar aquí actualizará el registro y reenviará el correo con el valor corregido.`
     : `Esta liquidación aún no se ha generado ni enviado. Los cuadres que agregues aquí se incluirán al generarla.`;
 
   document.getElementById('dl-btn-guardar').textContent = registro ? 'Guardar y reenviar corregida' : 'Guardar y enviar';
@@ -7473,7 +7476,7 @@ function renderAjustesLiquidacion() {
   }
   cont.innerHTML = liqAjustesTrabajo.map((a, i) => `
     <div style="display:flex;justify-content:space-between;align-items:center;background:var(--gris-oscuro);border:1px solid var(--borde);border-radius:8px;padding:8px 10px;margin-bottom:6px;font-size:0.78rem">
-      <span>${a.descripcion}${a.factura_url ? ` — <a href="${a.factura_url}" target="_blank" style="color:var(--dorado-suave)">📎 ver factura</a>` : ''}</span>
+      <span>${a.descripcion}${a.factura_url ? ` — <a href="${a.factura_url}" target="_blank" style="color:var(--dorado-suave)">ver factura</a>` : ''}</span>
       <span style="display:flex;align-items:center;gap:8px">
         <strong style="color:${a.valor < 0 ? 'var(--rojo-alerta)' : 'var(--verde-ok)'}">${a.valor < 0 ? '- ' : '+ '}${formatCOP(Math.abs(a.valor))}</strong>
         <button class="btn-peligro" style="font-size:0.68rem;padding:3px 8px" onclick="quitarAjusteLiquidacion(${i})">✕</button>
@@ -7486,7 +7489,7 @@ async function agregarAjusteLiquidacion() {
   const desc = document.getElementById('dl_ajuste_desc').value.trim();
   const valorAbs = Math.abs(parseFloat(document.getElementById('dl_ajuste_valor').value));
   const tipo = document.getElementById('dl_ajuste_tipo').value; // 'descontar' o 'sumar'
-  if (!desc || !valorAbs) { mostrarToast('⚠️ Escribe la descripción y el valor del cuadre', '#E05252'); return; }
+  if (!desc || !valorAbs) { mostrarToast('Escribe la descripción y el valor del cuadre', '#E05252'); return; }
   const valor = tipo === 'descontar' ? -valorAbs : valorAbs;
 
   let facturaUrl = null;
@@ -7573,13 +7576,13 @@ ${(registro.comprobantes_pago || []).length > 0 ? 'El pago ya fue realizado; pue
 Gracias por confiar su vehículo a Car Help.
 
 Equipo Car Help — Pereira, Colombia
-📱 WhatsApp: +57 310 743 6082`;
+WhatsApp: +57 310 743 6082`;
 
   const asuntoCorreo = `Liquidación ${v.nombre} — Período ${fmtFecha(ciclo.inicio)} al ${fmtFecha(ciclo.fin)}`;
   if (correo) await enviarCorreoDirecto(correo, asuntoCorreo, cuerpo);
   await enviarCorreoDirecto('rdacarhelp@gmail.com', asuntoCorreo, cuerpo);
 
-  mostrarToast('📧 Correo reenviado tal como se envió la última vez');
+  mostrarToast('Correo reenviado tal como se envió la última vez');
 }
 
 async function guardarDetalleLiquidacion() {
@@ -7588,7 +7591,7 @@ async function guardarDetalleLiquidacion() {
   if (!ctx) return;
   const { vehiculo: v, ingresos, gastosPropietario, registro, gastosListaPropietario, esAliadoPorRentas, pendientesDetalle } = ctx;
   const montoFinal = parseFloat(document.getElementById('dl_monto_final').value) || 0;
-  if (!montoFinal) { mostrarToast('⚠️ Ingresa el valor final a liquidar', '#E05252'); return; }
+  if (!montoFinal) { mostrarToast('Ingresa el valor final a liquidar', '#E05252'); return; }
 
   // Para aliados: solo se incluyen las rentas que quedaron marcadas con el checkbox
   const rentasSeleccionadas = esAliadoPorRentas
@@ -7598,7 +7601,7 @@ async function guardarDetalleLiquidacion() {
   const dias = esAliadoPorRentas ? (ctx.diasSeleccionados ?? ctx.dias) : ctx.dias;
 
   if (esAliadoPorRentas && rentasSeleccionadas.length === 0) {
-    mostrarToast('⚠️ Selecciona al menos una renta para liquidar', '#E05252');
+    mostrarToast('Selecciona al menos una renta para liquidar', '#E05252');
     return;
   }
 
@@ -7654,7 +7657,7 @@ async function guardarDetalleLiquidacion() {
     }
   } catch(e) {
     console.error('Error guardando la liquidación:', e);
-    mostrarToast('⚠️ No se pudo guardar: ' + e.message, 'var(--rojo-alerta)');
+    mostrarToast('No se pudo guardar: ' + e.message, 'var(--rojo-alerta)');
     return;
   }
 
@@ -7689,7 +7692,7 @@ ${liqComprobantesTrabajo.length > 0 ? 'El pago ya fue realizado; puede ver el/lo
 Gracias por confiar su vehículo a Car Help.
 
 Equipo Car Help — Pereira, Colombia
-📱 WhatsApp: +57 310 743 6082`;
+WhatsApp: +57 310 743 6082`;
 
     const asuntoCorreo = `${esCorreccion ? 'Liquidación corregida' : 'Liquidación'} ${v.nombre} — Período ${fmtFecha(periodoInicio)} al ${fmtFecha(periodoFin)}`;
 
@@ -7698,7 +7701,7 @@ Equipo Car Help — Pereira, Colombia
     await enviarCorreoDirecto('rdacarhelp@gmail.com', asuntoCorreo, cuerpo);
   }
 
-  mostrarToast(`✅ Liquidación ${esCorreccion ? 'corregida y reenviada' : 'guardada y enviada'}${correo ? ' (con copia a contabilidad)' : ' — sin correo al propietario/aliado por falta de email, pero se envió copia a contabilidad'}`);
+  mostrarToast(`Liquidación ${esCorreccion ? 'corregida y reenviada' : 'guardada y enviada'}${correo ? ' (con copia a contabilidad)' : ' — sin correo al propietario/aliado por falta de email, pero se envió copia a contabilidad'}`);
   cerrarModal('modal-detalle-liquidacion');
   await cargarMovimientosContables();
   await renderLiquidaciones();
@@ -8279,12 +8282,12 @@ async function generarCotizacion(silencioso = false) {
     ${detalle}
     ${notasHTML}
     <div style="margin-top:16px;padding:10px;background:#f9f5ec;border-radius:6px;font-size:12px;color:#666">
-      ⏰ Esta cotización tiene validez de <strong>5 días hábiles</strong> a partir de la fecha de emisión.<br>
+      Esta cotización tiene validez de <strong>5 días hábiles</strong> a partir de la fecha de emisión.<br>
       Los precios pueden variar según disponibilidad y condiciones del servicio.
     </div>
     <div class="cot-preview-footer">
       Car Help S.A.S · NIT 901.697.903-5 · Pereira, Colombia<br>
-      📞 310 743 6082 · reservascarhelp@gmail.com · carhelp.com.co
+      310 743 6082 · reservascarhelp@gmail.com · carhelp.com.co
     </div>
   </div>`;
 
@@ -8322,7 +8325,7 @@ async function generarCotizacion(silencioso = false) {
       }
     } catch(e) {
       console.error('Error guardando la cotización en Supabase:', e);
-      mostrarToast('⚠️ La cotización quedó SOLO en este dispositivo — no se guardó en la nube: ' + e.message, 'var(--rojo-alerta)');
+      mostrarToast('La cotización quedó SOLO en este dispositivo — no se guardó en la nube: ' + e.message, 'var(--rojo-alerta)');
     }
 
     if (esActualizacion) {
@@ -8330,10 +8333,10 @@ async function generarCotizacion(silencioso = false) {
       if (idx >= 0) cotizaciones[idx] = nuevoRegistro;
       else cotizaciones.unshift(nuevoRegistro);
       cotEditandoId = null;
-      mostrarToast('✅ Cotización actualizada: ' + idFinal);
+      mostrarToast('Cotización actualizada: ' + idFinal);
     } else {
       cotizaciones.unshift(nuevoRegistro);
-      mostrarToast('✅ Cotización generada: ' + idFinal);
+      mostrarToast('Cotización generada: ' + idFinal);
     }
     cotizaciones = cotizaciones.slice(0, 300);
     lsSet('carhelp:cotizaciones', cotizaciones);
@@ -8345,7 +8348,7 @@ function renderCotizaciones() {
   const cont = document.getElementById('cot-lista');
   if (!cont) return;
   if (!cotizaciones.length) {
-    cont.innerHTML = '<div class="estado-vacio"><div class="icono-grande">📄</div><p>No hay cotizaciones generadas aún.</p></div>';
+    cont.innerHTML = '<div class="estado-vacio"><div class="icono-grande"></div><p>No hay cotizaciones generadas aún.</p></div>';
     return;
   }
   const estadoColorCot = { pendiente: 'var(--azul-info)', confirmada: 'var(--verde-ok)', rechazada: 'var(--rojo-alerta)' };
@@ -8360,12 +8363,12 @@ function renderCotizaciones() {
       <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap">
         <span class="estado-pill" style="background:rgba(201,168,76,0.15);color:var(--dorado)">${c.tipo}</span>
         <select onchange="cambiarEstadoCotizacion('${c.id}', this.value)" style="background:var(--gris-medio); color:${estadoColorCot[estado]}; border:1px solid var(--borde); border-radius:6px; font-size:0.72rem; padding:5px 8px; font-weight:700">
-          <option value="pendiente" ${estado==='pendiente'?'selected':''}>⏳ Pendiente</option>
-          <option value="confirmada" ${estado==='confirmada'?'selected':''}>✅ Confirmada</option>
-          <option value="rechazada" ${estado==='rechazada'?'selected':''}>✖️ Rechazada</option>
+          <option value="pendiente" ${estado==='pendiente'?'selected':''}>Pendiente</option>
+          <option value="confirmada" ${estado==='confirmada'?'selected':''}>Confirmada</option>
+          <option value="rechazada" ${estado==='rechazada'?'selected':''}>Rechazada</option>
         </select>
-        ${c.datos ? `<button class="btn-secundario" style="font-size:0.7rem;padding:5px 10px" onclick="editarCotizacion('${c.id}')">✏️ Editar</button>` : ''}
-        <button class="btn-peligro" style="font-size:0.7rem;padding:5px 10px" onclick="eliminarCotizacion('${c.id}')">🗑️ Eliminar</button>
+        ${c.datos ? `<button class="btn-secundario" style="font-size:0.7rem;padding:5px 10px" onclick="editarCotizacion('${c.id}')">Editar</button>` : ''}
+        <button class="btn-peligro" style="font-size:0.7rem;padding:5px 10px" onclick="eliminarCotizacion('${c.id}')">Eliminar</button>
       </div>
     </div>`;
   }).join('');
@@ -8382,7 +8385,7 @@ async function cambiarEstadoCotizacion(id, estado, silencioso) {
     await sbUpdate('cotizaciones', id, { estado });
   } catch(e) {
     console.error('Error actualizando estado en Supabase:', e);
-    mostrarToast('⚠️ El estado no se pudo guardar en la nube: ' + e.message, 'var(--rojo-alerta)');
+    mostrarToast('El estado no se pudo guardar en la nube: ' + e.message, 'var(--rojo-alerta)');
     return;
   }
 
@@ -8393,7 +8396,7 @@ async function cambiarEstadoCotizacion(id, estado, silencioso) {
   }
 
   if (!silencioso) {
-    const labels = { pendiente: 'Pendiente', confirmada: '✅ Confirmada', rechazada: '✖️ Rechazada' };
+    const labels = { pendiente: 'Pendiente', confirmada: 'Confirmada', rechazada: 'Rechazada' };
     mostrarToast('Estado actualizado: ' + (labels[estado] || estado));
   }
 }
@@ -8408,7 +8411,7 @@ async function autoConvertirCotizacionConfirmada(c) {
     else if (c.tipo === 'turismo') numsCreados = await crearReservaTourDesdeCotizacion(c);
   } catch(e) {
     console.error('Error creando automáticamente el servicio desde la cotización:', e);
-    mostrarToast('⚠️ La cotización quedó confirmada, pero no se pudo crear la solicitud en el módulo automáticamente: ' + e.message, 'var(--rojo-alerta)');
+    mostrarToast('La cotización quedó confirmada, pero no se pudo crear la solicitud en el módulo automáticamente: ' + e.message, 'var(--rojo-alerta)');
     return;
   }
 
@@ -8417,7 +8420,7 @@ async function autoConvertirCotizacionConfirmada(c) {
     lsSet('carhelp:cotizaciones', cotizaciones);
     try { await sbUpdate('cotizaciones', c.id, { datos: c.datos }); } catch(e) { console.warn('No se pudo marcar la cotización como convertida:', e.message); }
     const modulo = { renta: 'Reservas', seguridad: 'Seguridad y Transporte', turismo: 'Turismo VIP' }[c.tipo] || c.tipo;
-    mostrarToast(`✅ Creada automáticamente en ${modulo}: ${numsCreados.join(', ')} — revisa y completa los datos que falten (documento, dirección, etc.)`, 'var(--verde-ok)');
+    mostrarToast(`Creada automáticamente en ${modulo}: ${numsCreados.join(', ')} — revisa y completa los datos que falten (documento, dirección, etc.)`, 'var(--verde-ok)');
   }
 }
 
@@ -8624,7 +8627,7 @@ async function crearReservaTourDesdeCotizacion(c) {
 // Toma los datos de una cotización de renta ya confirmada y prellena el formulario de Nueva Reserva
 function convertirCotizacionEnReserva(id) {
   const c = cotizaciones.find(x => x.id === id);
-  if (!c || !c.datos) { mostrarToast('⚠️ Esta cotización no tiene datos completos para convertir (es de antes de esta función)', '#E05252'); return; }
+  if (!c || !c.datos) { mostrarToast('Esta cotización no tiene datos completos para convertir (es de antes de esta función)', '#E05252'); return; }
   if (c.tipo !== 'renta') { mostrarToast('Por ahora esta opción solo aplica a cotizaciones de renta de vehículo', '#C9A84C'); return; }
   const d = c.datos;
   const primerVeh = (d.vehiculosFilas && d.vehiculosFilas[0]) || {};
@@ -8650,9 +8653,9 @@ function convertirCotizacionEnReserva(id) {
   cambiarEstadoCotizacion(id, 'confirmada', true);
 
   if (d.vehiculosFilas && d.vehiculosFilas.length > 1) {
-    mostrarToast(`✅ Formulario prellenado con el primer vehículo. Esta cotización tenía ${d.vehiculosFilas.length} vehículos — repite este paso para crear las demás reservas si aplica.`);
+    mostrarToast(`Formulario prellenado con el primer vehículo. Esta cotización tenía ${d.vehiculosFilas.length} vehículos — repite este paso para crear las demás reservas si aplica.`);
   } else {
-    mostrarToast('✅ Formulario prellenado — falta el tipo y número de documento del cliente, complétalo y genera la reserva');
+    mostrarToast('Formulario prellenado — falta el tipo y número de documento del cliente, complétalo y genera la reserva');
   }
 
   document.getElementById('panel-nueva-reserva')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
@@ -8665,13 +8668,13 @@ async function eliminarCotizacion(id) {
   renderCotizaciones();
   try {
     await sbDelete('cotizaciones', id);
-    mostrarToast('🗑️ Cotización eliminada');
+    mostrarToast('Cotización eliminada');
   } catch(e) {
     console.error('Error eliminando cotización en Supabase:', e);
     cotizaciones = anterior;
     lsSet('carhelp:cotizaciones', cotizaciones);
     renderCotizaciones();
-    mostrarToast('⚠️ No se pudo eliminar en la nube, sigue apareciendo: ' + e.message, 'var(--rojo-alerta)');
+    mostrarToast('No se pudo eliminar en la nube, sigue apareciendo: ' + e.message, 'var(--rojo-alerta)');
   }
 }
 
@@ -8684,7 +8687,7 @@ function cotIrATab(tipo) {
 
 function editarCotizacion(id) {
   const c = cotizaciones.find(x => x.id === id);
-  if (!c || !c.datos) { mostrarToast('⚠️ Esta cotización no tiene datos guardados para editar (es de antes de esta función)', '#E05252'); return; }
+  if (!c || !c.datos) { mostrarToast('Esta cotización no tiene datos guardados para editar (es de antes de esta función)', '#E05252'); return; }
   const d = c.datos;
 
   cotIrATab(d.tipo);
@@ -8732,13 +8735,13 @@ function editarCotizacion(id) {
     document.getElementById('cot-tour-incluye').value = d.incluye || '';
   }
 
-  mostrarToast('✏️ Cotización cargada — ajusta lo que necesites y presiona "Generar cotización" para guardar los cambios');
+  mostrarToast('Cotización cargada — ajusta lo que necesites y presiona "Generar cotización" para guardar los cambios');
   document.getElementById('cot-form-titulo')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
 }
 
 async function enviarCotizacionPorCorreo() {
   const email = cotValor('cot-email');
-  if (!email) { mostrarToast('⚠️ Ingresa el correo del cliente primero', '#C9A84C'); return; }
+  if (!email) { mostrarToast('Ingresa el correo del cliente primero', '#C9A84C'); return; }
 
   const btnEnviar = document.getElementById('cot-btn-enviar');
   btnEnviar.textContent = 'Enviando...';
@@ -8757,21 +8760,21 @@ async function enviarCotizacionPorCorreo() {
       })
     });
     const data = await res.json();
-    if (data.ok) mostrarToast('✅ Cotización enviada a ' + email);
-    else mostrarToast('⚠️ Error enviando: ' + (data.error || 'desconocido'), 'var(--rojo-alerta)');
+    if (data.ok) mostrarToast('Cotización enviada a ' + email);
+    else mostrarToast('Error enviando: ' + (data.error || 'desconocido'), 'var(--rojo-alerta)');
   } catch(e) {
-    mostrarToast('⚠️ Error de conexión: ' + e.message, 'var(--rojo-alerta)');
+    mostrarToast('Error de conexión: ' + e.message, 'var(--rojo-alerta)');
   } finally {
-    btnEnviar.textContent = '📧 Enviar';
+    btnEnviar.textContent = 'Enviar';
     btnEnviar.disabled = false;
   }
 }
 
 function copiarCotizacion() {
   navigator.clipboard.writeText(cotTextoActual).then(() => {
-    mostrarToast('✅ Cotización copiada al portapapeles');
+    mostrarToast('Cotización copiada al portapapeles');
   }).catch(() => {
-    mostrarToast('⚠️ No se pudo copiar', '#C9A84C');
+    mostrarToast('No se pudo copiar', '#C9A84C');
   });
 }
 
@@ -8806,19 +8809,19 @@ async function asegurarJsPDF() {
 // celulares capturaba un lienzo vacío en vez del contenido.
 async function descargarCotizacionPDF() {
   if (!cotPdfData) {
-    mostrarToast('⚠️ Genera la cotización primero', '#E05252');
+    mostrarToast('Genera la cotización primero', '#E05252');
     return;
   }
   let JsPDFCtor = (window.jspdf && window.jspdf.jsPDF) || window.jsPDF;
   if (!JsPDFCtor) {
-    mostrarToast('📄 Cargando generador de PDF, un momento...', 'var(--azul-info)');
+    mostrarToast('Cargando generador de PDF, un momento...', 'var(--azul-info)');
     JsPDFCtor = await asegurarJsPDF();
   }
   if (!JsPDFCtor) {
-    mostrarToast('⚠️ No se pudo cargar el generador de PDF, revisa tu conexión e inténtalo de nuevo', '#E05252');
+    mostrarToast('No se pudo cargar el generador de PDF, revisa tu conexión e inténtalo de nuevo', '#E05252');
     return;
   }
-  mostrarToast('📄 Generando PDF...', 'var(--azul-info)');
+  mostrarToast('Generando PDF...', 'var(--azul-info)');
 
   try {
     const doc = new JsPDFCtor({ unit: 'mm', format: 'a4' });
@@ -8983,26 +8986,26 @@ async function descargarCotizacionPDF() {
     doc.text('310 743 6082 · reservascarhelp@gmail.com · carhelp.com.co', pageW / 2, y, { align: 'center' });
 
     doc.save(`Cotizacion_${cotPdfData.numCot || 'CarHelp'}.pdf`);
-    mostrarToast('✅ PDF descargado — ya lo puedes enviar por WhatsApp');
+    mostrarToast('PDF descargado — ya lo puedes enviar por WhatsApp');
   } catch(e) {
     console.error(e);
-    mostrarToast('⚠️ No se pudo generar el PDF: ' + e.message, '#E05252');
+    mostrarToast('No se pudo generar el PDF: ' + e.message, '#E05252');
   }
 }
 
 // Envía una copia exacta de la cotización ya generada a un correo adicional (otra área de la empresa, etc.)
 async function enviarCopiaCotizacionOtroCorreo() {
   const correo = document.getElementById('cot-otro-correo').value.trim();
-  if (!correo) { mostrarToast('⚠️ Escribe el correo al que quieres enviar la copia', '#E05252'); return; }
-  if (!cotTextoActual) { mostrarToast('⚠️ Genera la cotización primero', '#E05252'); return; }
+  if (!correo) { mostrarToast('Escribe el correo al que quieres enviar la copia', '#E05252'); return; }
+  if (!cotTextoActual) { mostrarToast('Genera la cotización primero', '#E05252'); return; }
 
   const asunto = `Cotización Car Help ${cotNumActual || ''}`.trim();
   const enviado = await enviarCorreoDirecto(correo, asunto, cotTextoActual);
   if (enviado) {
-    mostrarToast('✅ Copia enviada a ' + correo);
+    mostrarToast('Copia enviada a ' + correo);
     document.getElementById('cot-otro-correo').value = '';
   } else {
-    mostrarToast('⚠️ No se pudo enviar la copia', '#E05252');
+    mostrarToast('No se pudo enviar la copia', '#E05252');
   }
 }
 
@@ -9016,7 +9019,7 @@ function limpiarCotizacion() {
     const el = document.getElementById(id);
     if (el) el.value = '';
   });
-  document.getElementById('cot-preview-body').innerHTML = '<div style="text-align:center;padding:40px 20px;color:var(--blanco-suave)"><div style="font-size:2rem;margin-bottom:12px">📄</div><div style="font-size:0.85rem">Completa el formulario y haz clic en<br><strong>"Generar cotización"</strong></div></div>';
+  document.getElementById('cot-preview-body').innerHTML = '<div style="text-align:center;padding:40px 20px;color:var(--blanco-suave)"><div style="font-size:2rem;margin-bottom:12px"></div><div style="font-size:0.85rem">Completa el formulario y haz clic en<br><strong>"Generar cotización"</strong></div></div>';
   const cobroHorasEl = document.getElementById('cot-cobro-horas-extra');
   if (cobroHorasEl) cobroHorasEl.value = 'dia_completo';
   document.getElementById('cot-btn-enviar').disabled = true;
@@ -9106,7 +9109,7 @@ async function buscarHistorialVehiculo() {
   const hasta = document.getElementById('hist-hasta').value;
   const cont = document.getElementById('hist-resultados');
 
-  if (!vehId) { mostrarToast('⚠️ Selecciona un vehículo', '#C9A84C'); return; }
+  if (!vehId) { mostrarToast('Selecciona un vehículo', '#C9A84C'); return; }
 
   cont.innerHTML = '<div style="text-align:center;padding:20px;color:var(--blanco-suave)">Buscando...</div>';
 
@@ -9225,7 +9228,7 @@ async function dvCargarOrdenes() {
       const fechaRetorno = o.fecha_retorno ? new Date(o.fecha_retorno).toLocaleDateString('es-CO') : (rLocal?.fecha_fin ? new Date(rLocal.fecha_fin + 'T12:00').toLocaleDateString('es-CO') : '—');
       return `
       <div class="eorden-item" onclick="dvSeleccionar(${JSON.stringify(o).replace(/"/g,'&quot;')})">
-        <div class="eorden-avatar" style="background:rgba(46,204,113,.15);color:#2ecc71;font-size:18px">🔄</div>
+        <div class="eorden-avatar" style="background:rgba(46,204,113,.15);color:#2ecc71;font-size:18px">↻</div>
         <div style="flex:1">
           <div style="font-size:13px;font-weight:600;color:#f0f0f0">${nombreCliente}</div>
           <div style="font-size:11px;color:#666;margin-top:2px">${o.numero} · ${vehiculoNombre} · Retorno: ${fechaRetorno}</div>
@@ -9243,7 +9246,7 @@ async function dvCargarOrdenes() {
     }
     lista.innerHTML = enCurso.map(r => `
       <div class="eorden-item" onclick="dvSeleccionarLocal(${JSON.stringify(r).replace(/"/g,'&quot;')})">
-        <div class="eorden-avatar">🔄</div>
+        <div class="eorden-avatar"></div>
         <div style="flex:1">
           <div style="font-size:13px;font-weight:500;color:#f0f0f0">${r.nombre}</div>
           <div style="font-size:11px;color:#666;margin-top:2px">${r.num_reserva} · ${r.vehiculo}</div>
@@ -9300,7 +9303,7 @@ function dvIniciar() {
   ['dvph-front','dvph-back','dvph-left','dvph-right','dvph-int','dvph-trunk'].forEach(id => {
     const el = document.getElementById(id);
     const label = el.querySelector('span:last-child')?.textContent || id;
-    el.innerHTML = `<span style="font-size:22px">📷</span><span style="font-size:11px;color:#666;margin-top:4px">${label}</span>`;
+    el.innerHTML = `<span style="font-size:22px">+</span><span style="font-size:11px;color:#666;margin-top:4px">${label}</span>`;
     el.classList.remove('done');
   });
   dvGo('dv-step1');
@@ -9484,7 +9487,7 @@ async function dvCompletar() {
     let correoEnviado = false;
     if (emailCliente) {
       const fotosTexto = fotosSubidas.length > 0
-        ? `\n\n📷 Registro fotográfico disponible en el sistema Car Help.`  : '';
+        ? `\n\nRegistro fotográfico disponible en el sistema Car Help.`  : '';
       const danosTxt = dvDanos.length > 0
         ? `\n\nNOVEDADES REGISTRADAS:\n${dvDanos.map(d => `• ${d.desc}: ${formatCOP(d.costo)} (${d.quienPaga === 'cliente' ? 'A cargo del cliente' : d.quienPaga === 'seguro' ? 'Reportado al seguro' : 'A cargo de Car Help'})`).join('\n')}` : '';
 
@@ -9494,11 +9497,11 @@ Confirmamos la devolución exitosa del vehículo. Gracias por confiar en Car Hel
 
 RESUMEN DE DEVOLUCIÓN
 ━━━━━━━━━━━━━━━━━━━━━━━━━━
-🚗 Vehículo: ${dvOrder.vehiculo}
-📋 N° de orden: ${ordenNum}
-📅 Fecha y hora de retorno: ${now.toLocaleString('es-CO')}
-${km ? `🛣️ Kilometraje de retorno: ${km} km` : ''}
-${obs ? `📝 Observaciones: ${obs}` : ''}${danosTxt}
+Vehículo: ${dvOrder.vehiculo}
+N° de orden: ${ordenNum}
+Fecha y hora de retorno: ${now.toLocaleString('es-CO')}
+${km ? `Kilometraje de retorno: ${km} km` : ''}
+${obs ? `Observaciones: ${obs}` : ''}${danosTxt}
 
 LIQUIDACIÓN FINAL
 ━━━━━━━━━━━━━━━━━━━━━━━━━━
@@ -9513,7 +9516,7 @@ ${fotosTexto}
 
 Con aprecio,
 El equipo de Car Help S.A.S
-📞 310 743 6082 · reservascarhelp@gmail.com`;
+310 743 6082 · reservascarhelp@gmail.com`;
 
       try {
         const res = await fetch(MAIL_API + '/api/enviar-correo', {
@@ -9521,7 +9524,7 @@ El equipo de Car Help S.A.S
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({
             para: emailCliente,
-            asunto: `✅ Devolución confirmada · ${dvOrder.vehiculo} · ${ordenNum} · Car Help`,
+            asunto: `Devolución confirmada · ${dvOrder.vehiculo} · ${ordenNum} · Car Help`,
             cuerpo,
             fotosUrls: fotosSubidas,
           })
@@ -9533,8 +9536,8 @@ El equipo de Car Help S.A.S
     // 6. Mostrar pantalla de éxito
     document.getElementById('dv-done-ref').textContent = ordenNum;
     document.getElementById('dv-done-saldo').textContent = formatCOP(liq.saldo);
-    document.getElementById('dv-done-email').textContent = correoEnviado ? `✅ Enviado a ${emailCliente}` : (emailCliente ? '⚠️ No se pudo enviar' : 'Sin correo');
-    mostrarToast('✅ Devolución registrada: ' + ordenNum);
+    document.getElementById('dv-done-email').textContent = correoEnviado ? `Enviado a ${emailCliente}` : (emailCliente ? 'No se pudo enviar' : 'Sin correo');
+    mostrarToast('Devolución registrada: ' + ordenNum);
     renderEnCurso(); renderReservas(); renderStats();
     dvGo('dv-done');
 
@@ -9542,7 +9545,7 @@ El equipo de Car Help S.A.S
     err.textContent = 'Error: ' + e.message;
     err.style.display = 'block';
   } finally {
-    btn.textContent = '✅ Completar devolución';
+    btn.textContent = 'Completar devolución';
     btn.disabled = false;
   }
 }
@@ -9597,7 +9600,7 @@ async function renderInversionistas() {
   const inversionistas = vehiculos.filter(v => v.procedencia === 'propietario');
 
   if (inversionistas.length === 0) {
-    cont.innerHTML = `<div class="estado-vacio"><div class="icono-grande">💼</div><p>No hay inversionistas registrados. Configura la procedencia de un vehículo como "Propietario con contrato de inversión" en su perfil.</p></div>`;
+    cont.innerHTML = `<div class="estado-vacio"><div class="icono-grande"></div><p>No hay inversionistas registrados. Configura la procedencia de un vehículo como "Propietario con contrato de inversión" en su perfil.</p></div>`;
     return;
   }
 
@@ -9617,7 +9620,7 @@ async function renderInversionistas() {
         <div style="font-size:0.7rem;color:var(--azul-info);margin-top:4px">Toca para ver historial y liquidar →</div>
       </div>
       <div style="text-align:right">
-        <div style="font-size:0.72rem;font-weight:700;color:${yaLiquidado ? 'var(--verde-ok)' : 'var(--dorado-suave)'}">${yaLiquidado ? '✅ Período liquidado' : '⚠️ Falta liquidar'}</div>
+        <div style="font-size:0.72rem;font-weight:700;color:${yaLiquidado ? 'var(--verde-ok)' : 'var(--dorado-suave)'}">${yaLiquidado ? 'Período liquidado' : 'Falta liquidar'}</div>
         <div style="font-size:0.68rem;color:var(--blanco-suave);margin-top:2px">${fmtFecha(ciclo.inicio)} → ${fmtFecha(ciclo.fin)}</div>
       </div>
     </div>`;
@@ -9673,10 +9676,10 @@ async function abrirPerfilInversionista(vehiculoId) {
       <div>
         <strong style="color:var(--dorado-suave)">Período ${p.numero}</strong>
         <div style="font-size:0.78rem;color:var(--blanco-suave)">${fmtFecha(p.inicio)} → ${fmtFecha(p.fin)}</div>
-        <div style="font-size:0.7rem;margin-top:2px;color:${reg ? 'var(--verde-ok)' : 'var(--blanco-suave)'}">${reg ? `✅ Liquidado: ${formatCOP(reg.monto_final ?? reg.monto_liquidado)}` : '⚠️ Sin liquidar'}</div>
+        <div style="font-size:0.7rem;margin-top:2px;color:${reg ? 'var(--verde-ok)' : 'var(--blanco-suave)'}">${reg ? `Liquidado: ${formatCOP(reg.monto_final ?? reg.monto_liquidado)}` : 'Sin liquidar'}</div>
       </div>
       <div style="display:flex;gap:6px">
-        ${reg ? `<button class="btn-secundario" style="font-size:0.7rem;padding:6px 10px" onclick="descargarLiquidacionPeriodo('${vehiculoId}','${p.inicio}','${p.fin}')">📥 Descargar</button>` : ''}
+        ${reg ? `<button class="btn-secundario" style="font-size:0.7rem;padding:6px 10px" onclick="descargarLiquidacionPeriodo('${vehiculoId}','${p.inicio}','${p.fin}')">Descargar</button>` : ''}
         <button class="btn-primario" style="font-size:0.7rem;padding:6px 10px" onclick="abrirDetalleLiquidacionPeriodo('${vehiculoId}','${p.inicio}','${p.fin}')">${reg ? 'Ver / editar' : 'Liquidar'}</button>
       </div>
     </div>`;
@@ -9738,7 +9741,7 @@ async function descargarLiquidacionPeriodo(vehiculoId, periodoInicio, periodoFin
     const regs = await sbSelect('liquidaciones', `&vehiculo_id=eq.${vehiculoId}&periodo_inicio=eq.${periodoInicio}&periodo_fin=eq.${periodoFin}`);
     registro = regs[0] || null;
   } catch(e) {}
-  if (!registro) { mostrarToast('⚠️ No hay una liquidación guardada para ese período', '#E05252'); return; }
+  if (!registro) { mostrarToast('No hay una liquidación guardada para ese período', '#E05252'); return; }
 
   const periodoLabel = `${fmtFecha(periodoInicio)} al ${fmtFecha(periodoFin)}`;
   const monto = parseFloat(registro.monto_final ?? registro.monto_liquidado);
@@ -9788,11 +9791,11 @@ function renderClientes(lista = clientesData) {
   if (countEl) countEl.textContent = lista.length + ' cliente' + (lista.length !== 1 ? 's' : '');
 
   if (!lista.length) {
-    cont.innerHTML = '<div class="estado-vacio"><div class="icono-grande">👥</div><p>No hay clientes registrados.</p></div>';
+    cont.innerHTML = '<div class="estado-vacio"><div class="icono-grande"></div><p>No hay clientes registrados.</p></div>';
     return;
   }
 
-  const clsBadge = { vip: '<span style="font-size:10px;background:rgba(201,168,76,.2);color:#C9A84C;padding:2px 7px;border-radius:4px;font-weight:700">⭐ VIP</span>', frecuente: '<span style="font-size:10px;background:rgba(91,155,213,.2);color:#5B9BD5;padding:2px 7px;border-radius:4px;font-weight:700">🔵 Frecuente</span>', normal: '' };
+  const clsBadge = { vip: '<span style="font-size:10px;background:rgba(201,168,76,.2);color:#C9A84C;padding:2px 7px;border-radius:4px;font-weight:700">VIP</span>', frecuente: '<span style="font-size:10px;background:rgba(91,155,213,.2);color:#5B9BD5;padding:2px 7px;border-radius:4px;font-weight:700">Frecuente</span>', normal: '' };
 
   cont.innerHTML = lista.map(c => `
     <div class="item-card" onclick="abrirModalCliente('${c.id}')" style="cursor:pointer">
@@ -9801,8 +9804,8 @@ function renderClientes(lista = clientesData) {
       </div>
       <div class="item-info" style="flex:1">
         <div class="item-titulo">${c.nombre} ${clsBadge[c.clasificacion||'normal']||''}</div>
-        <div class="item-detalle">${c.tipo_doc||'CC'} ${c.num_doc||'—'} · 📱 ${c.celular||'—'} · ✉️ ${c.email||'—'}</div>
-        ${c.ciudad ? `<div class="item-detalle" style="margin-top:2px">📍 ${c.ciudad}</div>` : ''}
+        <div class="item-detalle">${c.tipo_doc||'CC'} ${c.num_doc||'—'} · ${c.celular||'—'} · ${c.email||'—'}</div>
+        ${c.ciudad ? `<div class="item-detalle" style="margin-top:2px">${c.ciudad}</div>` : ''}
       </div>
       <button class="btn-secundario" onclick="event.stopPropagation();abrirModalCliente('${c.id}')" style="font-size:0.72rem;padding:5px 10px">Ver perfil</button>
     </div>`).join('');
@@ -9845,7 +9848,7 @@ function cliCargarDoc(event) {
     const el = document.getElementById(slotId);
     if (el) {
       if (file.type === 'application/pdf') {
-        el.innerHTML = `<span style="font-size:24px">📄</span><span style="font-size:10px;color:var(--verde-ok);margin-top:4px">PDF cargado ✓</span>`;
+        el.innerHTML = `<span style="font-size:24px">PDF</span><span style="font-size:10px;color:var(--verde-ok);margin-top:4px">PDF cargado ✓</span>`;
       } else {
         el.innerHTML = `<img src="${e.target.result}" style="width:100%;height:100%;object-fit:cover;position:absolute;inset:0;border-radius:9px"><span style="position:absolute;bottom:4px;right:6px;background:rgba(0,0,0,0.7);color:#4CAF82;font-size:10px;font-weight:700;padding:2px 5px;border-radius:4px">✓</span>`;
       }
@@ -9877,7 +9880,7 @@ async function abrirModalCliente(id) {
   // Resetear fotos
   ['cli-doc-cc-front','cli-doc-cc-back','cli-doc-lic-front','cli-doc-lic-back'].forEach(slotId => {
     const el = document.getElementById(slotId);
-    if (el) el.innerHTML = '<span style="font-size:20px">📷</span><span style="font-size:10px;color:var(--blanco-suave);margin-top:4px">Toca para capturar</span>';
+    if (el) el.innerHTML = '<span style="font-size:20px">+</span><span style="font-size:10px;color:var(--blanco-suave);margin-top:4px">Toca para capturar</span>';
   });
 
   if (!id) {
@@ -9954,7 +9957,7 @@ async function cliCargarHistorial(clienteId, nombre, numDoc) {
     let html = '';
 
     if (rentas?.length) {
-      html += `<div style="font-size:0.72rem;font-weight:700;color:var(--dorado);letter-spacing:0.1em;margin:8px 0 6px">🚗 RENTAS (${rentas.length})</div>`;
+      html += `<div style="font-size:0.72rem;font-weight:700;color:var(--dorado);letter-spacing:0.1em;margin:8px 0 6px">RENTAS (${rentas.length})</div>`;
       html += rentas.map(r => {
         const local = (typeof reservas !== 'undefined' ? reservas.find(x => x.id === r.id) : null) || {};
         const veh = (typeof vehiculos !== 'undefined' ? vehiculos.find(v => v.id === r.vehiculo_id) : null);
@@ -9974,7 +9977,7 @@ async function cliCargarHistorial(clienteId, nombre, numDoc) {
     }
 
     if (tours?.length) {
-      html += `<div style="font-size:0.72rem;font-weight:700;color:var(--dorado);letter-spacing:0.1em;margin:8px 0 6px">🌄 TOURS VIP (${tours.length})</div>`;
+      html += `<div style="font-size:0.72rem;font-weight:700;color:var(--dorado);letter-spacing:0.1em;margin:8px 0 6px">TOURS VIP (${tours.length})</div>`;
       html += tours.map(t => `
         <div style="background:var(--gris-oscuro);border-radius:8px;padding:10px 12px;margin-bottom:6px;font-size:0.8rem">
           <div style="color:var(--dorado);font-weight:600">${t.numero||'—'} · ${t.tour_nombre||'—'}</div>
@@ -9984,7 +9987,7 @@ async function cliCargarHistorial(clienteId, nombre, numDoc) {
     }
 
     if (seguridad?.length) {
-      html += `<div style="font-size:0.72rem;font-weight:700;color:var(--dorado);letter-spacing:0.1em;margin:8px 0 6px">🛡️ SEGURIDAD (${seguridad.length})</div>`;
+      html += `<div style="font-size:0.72rem;font-weight:700;color:var(--dorado);letter-spacing:0.1em;margin:8px 0 6px">SEGURIDAD (${seguridad.length})</div>`;
       html += seguridad.map(s => `
         <div style="background:var(--gris-oscuro);border-radius:8px;padding:10px 12px;margin-bottom:6px;font-size:0.8rem">
           <div style="color:var(--dorado);font-weight:600">${s.numero||'—'}</div>
@@ -10001,7 +10004,7 @@ async function cliCargarHistorial(clienteId, nombre, numDoc) {
 
 async function guardarCliente() {
   const nombre = document.getElementById('cli-nombre').value.trim();
-  if (!nombre) { mostrarToast('⚠️ El nombre es obligatorio', '#C9A84C'); return; }
+  if (!nombre) { mostrarToast('El nombre es obligatorio', '#C9A84C'); return; }
 
   const id = document.getElementById('cli-id').value;
   const celular = document.getElementById('cli-celular').value.trim();
@@ -10052,11 +10055,11 @@ async function guardarCliente() {
     }
 
     lsSet('carhelp:clientes', clientesData);
-    mostrarToast('✅ Cliente guardado correctamente');
+    mostrarToast('Cliente guardado correctamente');
     cerrarModal('modal-cliente');
     renderClientes();
   } catch(e) {
-    mostrarToast('⚠️ Error: ' + e.message, 'var(--rojo-alerta)');
+    mostrarToast('Error: ' + e.message, 'var(--rojo-alerta)');
   }
 }
 
