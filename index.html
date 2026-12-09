@@ -731,6 +731,20 @@
   .btn-primario::after, .btn-secundario::after, .btn-peligro::after, .btn-agregar-cuadre::after, .nav-tab::after, .cot-tab::after { content: none; display: none; }
   .btn-secundario, .btn-peligro { padding-left: 16px; padding-right: 16px; }
 
+  /* Tarjetas del inicio con el dorado metálico del manual de marca */
+  .accion-directa-card {
+    border: 1.5px solid transparent;
+    background:
+      linear-gradient(155deg, #1D1D1B 0%, #101010 100%) padding-box,
+      linear-gradient(180deg, #FCFBEF 0%, #D6BA4B 30%, #927B35 70%, #E9E09F 100%) border-box;
+  }
+  .accion-directa-card:hover { border-color: transparent; filter: brightness(1.12); }
+  .accion-directa-icono {
+    background: linear-gradient(90deg, #927B35 0%, #D6BA4B 14%, #FCFBEF 38%, #BDA13E 52%, #D6BA4B 72%, #E0C850 82%, #927B35 100%);
+    box-shadow: 0 3px 8px rgba(0,0,0,0.5), inset 0 1px 0 rgba(255,252,225,0.7);
+    color: #1D1D1B;
+  }
+
   /* Ícono de calendario dorado */
   .panel-icono.panel-icono-cal { background: none; box-shadow: none; width: 40px; height: 40px; }
   .panel-icono-cal svg { width: 100%; height: 100%; display: block; }
@@ -845,7 +859,7 @@
     <div class="panel">
       <div class="panel-header">
         <div class="panel-titulo-wrap">
-          <div class="panel-icono panel-icono-cal"><svg viewBox="0 0 64 64" fill="none" xmlns="http://www.w3.org/2000/svg" aria-hidden="true"><defs><linearGradient id="calOro" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#FFF1A8"/><stop offset="0.35" stop-color="#E8C04A"/><stop offset="0.65" stop-color="#B98A1E"/><stop offset="1" stop-color="#F2CC4E"/></linearGradient></defs><g stroke="url(#calOro)" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round"><rect x="8" y="14" width="48" height="42" rx="6"/><path d="M8 26h48"/><path d="M19 8c-3 0-3 7 0 7s3-7 0-7zM29 8c-3 0-3 7 0 7s3-7 0-7zM39 8c-3 0-3 7 0 7s3-7 0-7zM49 8c-3 0-3 7 0 7s3-7 0-7z"/><rect x="31" y="31" width="8" height="8" rx="1.5"/><rect x="43" y="31" width="8" height="8" rx="1.5"/><rect x="13" y="43" width="8" height="8" rx="1.5"/><rect x="25" y="43" width="8" height="8" rx="1.5"/><rect x="37" y="43" width="8" height="8" rx="1.5"/></g></svg></div>
+          <div class="panel-icono panel-icono-cal"><svg viewBox="0 0 64 64" fill="none" xmlns="http://www.w3.org/2000/svg" aria-hidden="true"><defs><linearGradient id="calOro" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#FCFBEF"/><stop offset="0.35" stop-color="#D6BA4B"/><stop offset="0.7" stop-color="#BDA13E"/><stop offset="1" stop-color="#927B35"/></linearGradient></defs><g stroke="url(#calOro)" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round"><rect x="8" y="14" width="48" height="42" rx="6"/><path d="M8 26h48"/><path d="M19 8c-3 0-3 7 0 7s3-7 0-7zM29 8c-3 0-3 7 0 7s3-7 0-7zM39 8c-3 0-3 7 0 7s3-7 0-7zM49 8c-3 0-3 7 0 7s3-7 0-7z"/><rect x="31" y="31" width="8" height="8" rx="1.5"/><rect x="43" y="31" width="8" height="8" rx="1.5"/><rect x="13" y="43" width="8" height="8" rx="1.5"/><rect x="25" y="43" width="8" height="8" rx="1.5"/><rect x="37" y="43" width="8" height="8" rx="1.5"/></g></svg></div>
           <div>
             <div class="panel-titulo">Disponibilidad de la flota</div>
             <div class="panel-sub" id="gantt-sub-label">Próximos 14 días · una fila por vehículo</div>
