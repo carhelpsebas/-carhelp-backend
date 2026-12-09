@@ -694,36 +694,42 @@
   .cot-preview .total-row td { background: #f9f5ec; font-size: 15px; color: #C9A84C; border-top: 2px solid #C9A84C; }
   .cot-preview-footer { margin-top: 20px; padding-top: 14px; border-top: 1px solid #eee; font-size: 11px; color: #888; text-align: center; }
 
-  /* ═══════════ ESTILO DE BOTÓN: NEGRO BRILLANTE CON BORDE DORADO ═══════════ */
+  /* ═══════════ ESTILO DE BOTÓN: DORADO METÁLICO BRILLANTE ═══════════ */
   .btn-primario, .btn-secundario, .btn-peligro, .btn-agregar-cuadre, .nav-tab, .cot-tab {
     position: relative;
     border: 1.5px solid transparent;
     border-radius: 999px;
+    color: #fff;
+    text-shadow: 0 1px 2px rgba(80,50,5,0.75);
     background:
-      linear-gradient(180deg, #2b2b2b 0%, #0e0e0e 14%, #030303 60%, #161616 100%) padding-box,
-      linear-gradient(180deg, #FFF1A8 0%, #F2CC4E 22%, #B98A1E 50%, #E8C04A 78%, #FFE48A 100%) border-box;
-    box-shadow: 0 4px 10px rgba(0,0,0,0.55), inset 0 1px 0 rgba(255,255,255,0.18), inset 0 -3px 6px rgba(0,0,0,0.6);
+      linear-gradient(180deg, rgba(255,255,255,0.38) 0%, rgba(255,255,255,0) 48%) padding-box,
+      linear-gradient(180deg, #E2AE48 0%, #C08A25 45%, #B8801F 78%, #D9A340 100%) padding-box,
+      linear-gradient(180deg, #F9DE8E 0%, #C58E27 35%, #8E5F10 70%, #FFD978 100%) border-box;
+    box-shadow: 0 4px 10px rgba(0,0,0,0.45), inset 0 1px 0 rgba(255,236,170,0.75), inset 0 -4px 8px rgba(255,226,140,0.45), inset 0 0 0 1px rgba(120,78,12,0.35);
   }
-  .cot-tab { padding: 9px 20px; font-family: 'Syne', sans-serif; color: var(--blanco); }
-  .cot-tab.activo { background: linear-gradient(180deg, #2b2b2b 0%, #0e0e0e 14%, #030303 60%, #161616 100%) padding-box, linear-gradient(180deg, #FFF1A8 0%, #F2CC4E 22%, #B98A1E 50%, #E8C04A 78%, #FFE48A 100%) border-box; color: var(--dorado); filter: brightness(1.4); border-color: transparent; box-shadow: 0 4px 10px rgba(0,0,0,0.55), inset 0 1px 0 rgba(255,255,255,0.18), inset 0 -3px 6px rgba(0,0,0,0.6); }
-  .cot-tab:hover:not(.activo) { border-color: transparent; filter: brightness(1.2); }
-  /* Puntos dorados a los lados, como en el botón de referencia */
-  .btn-primario::before, .btn-secundario::before, .btn-peligro::before, .btn-agregar-cuadre::before, .nav-tab::before,
-  .cot-tab::before, .btn-primario::after, .btn-secundario::after, .btn-peligro::after, .btn-agregar-cuadre::after, .nav-tab::after, .cot-tab::after {
-    content: '';
-    position: absolute;
-    top: 50%;
-    width: 4px; height: 4px; min-width: 4px;
-    margin: 0;
-    transform: translateY(-50%);
-    border-radius: 50%;
-    background: radial-gradient(circle at 35% 30%, #FFF6C8 0%, #B8891F 100%);
-    box-shadow: none;
-    vertical-align: baseline;
+  .btn-primario:hover, .btn-secundario:hover, .btn-peligro:hover, .btn-agregar-cuadre:hover, .nav-tab:hover:not(.activo), .cot-tab:hover:not(.activo) { filter: brightness(1.12); }
+  .nav-tab.activo, .cot-tab.activo { filter: brightness(1.1); box-shadow: 0 4px 12px rgba(0,0,0,0.5), 0 0 0 2px rgba(255,217,120,0.55), inset 0 1px 0 rgba(255,236,170,0.8), inset 0 -4px 8px rgba(255,226,140,0.5); }
+  .cot-tab { padding: 9px 20px; font-family: 'Syne', sans-serif; font-weight: 600; }
+  .cot-tab.activo {
+    color: #fff; border-color: transparent;
+    background:
+      linear-gradient(180deg, rgba(255,255,255,0.38) 0%, rgba(255,255,255,0) 48%) padding-box,
+      linear-gradient(180deg, #E2AE48 0%, #C08A25 45%, #B8801F 78%, #D9A340 100%) padding-box,
+      linear-gradient(180deg, #F9DE8E 0%, #C58E27 35%, #8E5F10 70%, #FFD978 100%) border-box;
   }
-  .btn-primario::before, .btn-secundario::before, .btn-peligro::before, .btn-agregar-cuadre::before, .nav-tab::before, .cot-tab::before { left: 7px; }
-  .btn-primario::after, .btn-secundario::after, .btn-peligro::after, .btn-agregar-cuadre::after, .nav-tab::after, .cot-tab::after { right: 7px; }
-  .btn-peligro, .btn-secundario { padding-left: 16px; padding-right: 16px; }
+  .cot-tab:hover:not(.activo) { border-color: transparent; color: #fff; }
+  /* Eliminar: misma forma metálica en rojo para que no se confunda con las demás acciones */
+  .btn-peligro {
+    background:
+      linear-gradient(180deg, rgba(255,255,255,0.32) 0%, rgba(255,255,255,0) 48%) padding-box,
+      linear-gradient(180deg, #C9524A 0%, #A3322C 50%, #8A2622 80%, #B53D36 100%) padding-box,
+      linear-gradient(180deg, #F2A59E 0%, #A3322C 40%, #6E1B18 70%, #E58B84 100%) border-box;
+    box-shadow: 0 4px 10px rgba(0,0,0,0.45), inset 0 1px 0 rgba(255,200,195,0.7), inset 0 -4px 8px rgba(255,170,160,0.35);
+  }
+  /* Sin esferas laterales: el brillo del propio botón es el detalle */
+  .btn-primario::before, .btn-secundario::before, .btn-peligro::before, .btn-agregar-cuadre::before, .nav-tab::before, .cot-tab::before,
+  .btn-primario::after, .btn-secundario::after, .btn-peligro::after, .btn-agregar-cuadre::after, .nav-tab::after, .cot-tab::after { content: none; display: none; }
+  .btn-secundario, .btn-peligro { padding-left: 16px; padding-right: 16px; }
 
   /* Ícono de calendario dorado */
   .panel-icono.panel-icono-cal { background: none; box-shadow: none; width: 40px; height: 40px; }
