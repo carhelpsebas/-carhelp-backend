@@ -699,8 +699,8 @@
     position: relative;
     border: 1.5px solid transparent;
     border-radius: 999px;
-    color: #fff;
-    text-shadow: 0 1px 2px rgba(70,58,15,0.8);
+    color: #1D1D1B;
+    text-shadow: 0 1px 0 rgba(255,252,225,0.55);
     background:
       linear-gradient(180deg, rgba(255,255,255,0.38) 0%, rgba(255,255,255,0) 48%) padding-box,
       linear-gradient(180deg, #E0C850 0%, #C9AE45 45%, #BDA13E 78%, #D6BA4B 100%) padding-box,
@@ -711,15 +711,16 @@
   .nav-tab.activo, .cot-tab.activo { filter: brightness(1.1); box-shadow: 0 4px 12px rgba(0,0,0,0.5), 0 0 0 2px rgba(233,224,159,0.6), inset 0 1px 0 rgba(255,252,225,0.85), inset 0 -4px 8px rgba(243,239,203,0.5); }
   .cot-tab { padding: 9px 20px; font-family: 'Syne', sans-serif; font-weight: 600; }
   .cot-tab.activo {
-    color: #fff; border-color: transparent;
+    color: #1D1D1B; border-color: transparent;
     background:
       linear-gradient(180deg, rgba(255,255,255,0.38) 0%, rgba(255,255,255,0) 48%) padding-box,
       linear-gradient(180deg, #E0C850 0%, #C9AE45 45%, #BDA13E 78%, #D6BA4B 100%) padding-box,
       linear-gradient(180deg, #FCFBEF 0%, #D6BA4B 30%, #927B35 70%, #E9E09F 100%) border-box;
   }
-  .cot-tab:hover:not(.activo) { border-color: transparent; color: #fff; }
+  .cot-tab:hover:not(.activo) { border-color: transparent; color: #1D1D1B; }
   /* Eliminar: misma forma metálica en rojo para que no se confunda con las demás acciones */
   .btn-peligro {
+    color: #fff; text-shadow: 0 1px 2px rgba(60,10,8,0.7);
     background:
       linear-gradient(180deg, rgba(255,255,255,0.32) 0%, rgba(255,255,255,0) 48%) padding-box,
       linear-gradient(180deg, #C9524A 0%, #A3322C 50%, #8A2622 80%, #B53D36 100%) padding-box,
