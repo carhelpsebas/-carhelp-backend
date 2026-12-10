@@ -1103,6 +1103,28 @@
           </div>
         </div>
 
+        <div class="fila-3">
+          <div class="campo">
+            <label>Descuento / bonificación</label>
+            <select id="r_desc_tipo" onchange="calcularPeriodo()">
+              <option value="">Sin descuento</option>
+              <option value="porcentaje">Descuento en porcentaje (%)</option>
+              <option value="valor">Descuento en valor (COP)</option>
+              <option value="bonificacion">Bonificación (COP)</option>
+            </select>
+          </div>
+          <div class="campo">
+            <label id="r_desc_valor_label">Valor</label>
+            <input type="number" id="r_desc_valor" placeholder="0" min="0" oninput="calcularPeriodo()">
+          </div>
+          <div class="campo">
+            <label>Motivo (opcional)</label>
+            <input type="text" id="r_desc_motivo" list="r_desc_motivos" placeholder="Ej. Cliente frecuente" oninput="calcularPeriodo()">
+            <datalist id="r_desc_motivos"><option value="Cliente frecuente"><option value="Convenio empresarial"><option value="Promoción"><option value="Cortesía"><option value="Alquiler largo"><option value="Compensación por inconveniente"></datalist>
+          </div>
+        </div>
+        <div class="info-banner" id="r-desc-resumen" style="display:none;border-color:var(--dorado)"></div>
+
         <div class="fila-2">
           <div class="campo">
             <label>Abono / anticipo recibido (COP)</label>
@@ -2502,6 +2524,17 @@
         <div class="campo"><label>Descuento por pico y placa (COP)</label><input type="number" id="ev_descuento_pico_placa" oninput="actualizarTotalEditarValores()"></div>
         <div class="campo"><label>Descuento por horas de más (COP)</label><input type="number" id="ev_descuento_horas_extra" oninput="actualizarTotalEditarValores()"></div>
       </div>
+      <div class="fila-3">
+        <div class="campo"><label>Descuento / bonificación</label>
+          <select id="ev_desc_tipo" onchange="actualizarTotalEditarValores()">
+            <option value="">Sin descuento</option>
+            <option value="porcentaje">Descuento en porcentaje (%)</option>
+            <option value="valor">Descuento en valor (COP)</option>
+            <option value="bonificacion">Bonificación (COP)</option>
+          </select></div>
+        <div class="campo"><label>Valor (% o COP)</label><input type="number" id="ev_desc_valor" min="0" oninput="actualizarTotalEditarValores()"></div>
+        <div class="campo"><label>Motivo</label><input type="text" id="ev_desc_motivo" placeholder="Ej. Cliente frecuente"></div>
+      </div>
       <div class="campo"><label>Abono / anticipo (COP)</label><input type="number" id="ev_abono" oninput="actualizarTotalEditarValores()"></div>
       <div class="info-banner" id="ev-total-preview" style="border-color:var(--dorado)"></div>
     </div>
@@ -3197,7 +3230,7 @@ async function cargarDatos() {
       } catch(e2) {}
       const veh = vehiculos.find(v => v.id === o.vehiculo_id) || {};
       const periodoCalc = calcularPeriodosFacturables(o.fecha_salida, o.fecha_retorno);
-      const totalCalc = Math.max(periodoCalc.periodosFacturables * (o.tarifa_diaria || 0) + (o.deposito || 0) + (o.costo_entrega || 0) + (o.costo_recibido || 0) + (o.cobro_adicional || 0) - (o.descuento_pico_placa || 0) - (o.descuento_horas_extra || 0), 0);
+      const totalCalc = Math.max(periodoCalc.periodosFacturables * (o.tarifa_diaria || 0) + (o.deposito || 0) + (o.costo_entrega || 0) + (o.costo_recibido || 0) + (o.cobro_adicional || 0) - (o.descuento_pico_placa || 0) - (o.descuento_horas_extra || 0) - (o.descuento_comercial || 0), 0);
       return {
         id: o.id,
         num_reserva: o.numero,
@@ -3223,6 +3256,10 @@ async function cargarDatos() {
         costoRecibido: o.costo_recibido || 0,
         descuentoPicoPlaca: o.descuento_pico_placa || 0,
         descuentoHorasExtra: o.descuento_horas_extra || 0,
+        descuentoComercial: o.descuento_comercial || 0,
+        descuentoTipo: o.descuento_tipo || '',
+        descuentoValor: o.descuento_valor || 0,
+        descuentoMotivo: o.descuento_motivo || '',
         cobroHorasModo: o.cobro_horas_extra_modo || 'dia_completo',
         cobroAdicional: o.cobro_adicional || 0,
         ciudadesDestino: o.ciudad_destino ? o.ciudad_destino.split(',').map(s => s.trim()).filter(Boolean) : [],
@@ -4401,6 +4438,17 @@ async function guardarCiudadPicoPlaca() {
 /* ════════════════════════════════════════════
    RESERVAS — calculo de periodos 24h
    ════════════════════════════════════════════ */
+function calcularDescuentoComercial(tipo, valor, base) {
+  if (!tipo || !(valor > 0) || !(base > 0)) return { monto: 0, tope: false };
+  let monto = tipo === 'porcentaje' ? Math.round(base * Math.min(valor, 100) / 100) : Math.round(valor);
+  const tope = monto > base;
+  if (tope) monto = base;
+  return { monto, tope };
+}
+function nombreDescuento(tipo) {
+  return tipo === 'bonificacion' ? 'Bonificación' : 'Descuento';
+}
+
 function calcularPeriodo() {
   const fi = document.getElementById('r_fecha_inicio').value;
   const hi = document.getElementById('r_hora_inicio').value;
@@ -4488,7 +4536,27 @@ function calcularPeriodo() {
     wrapDescuento.style.display = 'none';
   }
 
-  const totalConDescuento = Math.max(totalAjustadoHoras - descuentoPicoPlaca, 0);
+  // Descuento comercial / bonificación (porcentaje sobre el alquiler, o valor fijo)
+  const baseAlquiler = Math.max(periodosFacturables * tarifa - descuentoHorasExtra - descuentoPicoPlaca, 0);
+  const dc = calcularDescuentoComercial(
+    document.getElementById('r_desc_tipo')?.value || '',
+    parseFloat(document.getElementById('r_desc_valor')?.value) || 0,
+    baseAlquiler);
+  const descuentoComercial = dc.monto;
+  const descTipo = document.getElementById('r_desc_tipo')?.value || '';
+  const descValor = parseFloat(document.getElementById('r_desc_valor')?.value) || 0;
+  const descMotivo = (document.getElementById('r_desc_motivo')?.value || '').trim();
+  const lblDesc = document.getElementById('r_desc_valor_label');
+  if (lblDesc) lblDesc.textContent = descTipo === 'porcentaje' ? 'Porcentaje (%)' : (descTipo ? 'Valor (COP)' : 'Valor');
+  const resDesc = document.getElementById('r-desc-resumen');
+  if (resDesc) {
+    if (descuentoComercial > 0) {
+      resDesc.style.display = 'block';
+      resDesc.innerHTML = `${nombreDescuento(descTipo)}${descTipo === 'porcentaje' ? ` del ${descValor}%` : ''}: <strong style="color:var(--dorado)">− ${formatCOP(descuentoComercial)}</strong> sobre el alquiler de ${formatCOP(baseAlquiler)}.` + (dc.tope ? ' <span style="color:var(--rojo-alerta)">(se limitó al valor del alquiler)</span>' : '');
+    } else { resDesc.style.display = 'none'; }
+  }
+
+  const totalConDescuento = Math.max(totalAjustadoHoras - descuentoPicoPlaca - descuentoComercial, 0);
   const saldoPendiente = Math.max(totalConDescuento - abono, 0);
   document.getElementById('r_total').value = totalConDescuento > 0 ? formatCOP(totalConDescuento) : '—';
   if (saldoEl) saldoEl.value = totalConDescuento > 0 ? formatCOP(saldoPendiente) : '—';
@@ -4503,7 +4571,7 @@ function calcularPeriodo() {
       : ` (sin horas adicionales).`) +
     ` Total facturable: <strong style="color:var(--dorado)">${periodosFacturables} período(s) de 24h</strong>.`;
 
-  return { periodos24h, horasExtra, periodosFacturables, total: totalConDescuento, cobroExtra, cobroHorasModo, valorHorasExtra, descuentoHorasExtra, abono, saldoPendiente, costoEntrega, costoRecibido, descuentoPicoPlaca };
+  return { periodos24h, horasExtra, periodosFacturables, total: totalConDescuento, cobroExtra, cobroHorasModo, valorHorasExtra, descuentoHorasExtra, abono, saldoPendiente, costoEntrega, costoRecibido, descuentoPicoPlaca, descuentoComercial, descTipo, descValor, descMotivo };
 }
 
 /* ════════════════════════════════════════════
@@ -4578,7 +4646,7 @@ async function generarReserva() {
     fecha_inicio: valores.fecha_inicio, hora_inicio: valores.hora_inicio,
     fecha_fin: valores.fecha_fin, hora_fin: valores.hora_fin,
     lugar_entrega: lugar_e, lugar_devolucion: lugar_d, ciudadesDestino,
-    tarifa, deposito, abono, costoEntrega, costoRecibido, descuentoPicoPlaca: periodo.descuentoPicoPlaca || 0, saldoPendiente, periodos: periodo.periodosFacturables, horasExtra: periodo.horasExtra,
+    tarifa, deposito, abono, costoEntrega, costoRecibido, descuentoPicoPlaca: periodo.descuentoPicoPlaca || 0, descuentoComercial: periodo.descuentoComercial || 0, descuentoTipo: periodo.descTipo || '', descuentoValor: periodo.descValor || 0, descuentoMotivo: periodo.descMotivo || '', saldoPendiente, periodos: periodo.periodosFacturables, horasExtra: periodo.horasExtra,
     cobroExtra: periodo.cobroExtra, cobroHorasModo: periodo.cobroHorasModo, valorHorasExtra: periodo.valorHorasExtra, total: periodo.total,
     notas, email_interno, estado: 'pendiente', creada: new Date().toISOString(),
   };
@@ -4613,6 +4681,10 @@ async function generarReserva() {
       ciudad_destino: ciudadesDestino.length ? ciudadesDestino.join(', ') : null,
       descuento_pico_placa: periodo.descuentoPicoPlaca || 0,
       descuento_horas_extra: periodo.descuentoHorasExtra || 0,
+      descuento_comercial: periodo.descuentoComercial || 0,
+      descuento_tipo: periodo.descTipo || null,
+      descuento_valor: periodo.descValor || null,
+      descuento_motivo: periodo.descMotivo || null,
       cobro_horas_extra_modo: periodo.cobroHorasModo || 'dia_completo',
       estado: 'pendiente',
       notas: notas
@@ -4636,7 +4708,7 @@ async function generarReserva() {
       categoria: 'renta',
       concepto: `Renta: ${veh ? veh.nombre : '—'} · ${valores.nombre} · ${periodo.periodosFacturables} día(s)`,
       valor: periodo.total,
-      notas: `Reserva ${numReserva}` + (abono > 0 ? ` · Abono recibido: ${formatCOP(abono)}` : '') + ((costoEntrega + costoRecibido) > 0 ? ` · Incluye entrega/recibido: ${formatCOP(costoEntrega + costoRecibido)}` : ''),
+      notas: `Reserva ${numReserva}` + (abono > 0 ? ` · Abono recibido: ${formatCOP(abono)}` : '') + ((costoEntrega + costoRecibido) > 0 ? ` · Incluye entrega/recibido: ${formatCOP(costoEntrega + costoRecibido)}` : '') + (periodo.descuentoComercial > 0 ? ` · ${nombreDescuento(periodo.descTipo)} aplicado: ${formatCOP(periodo.descuentoComercial)}${periodo.descMotivo ? ' (' + periodo.descMotivo + ')' : ''}` : ''),
       vehiculo_id: valores.vehiculo_id || null,
       orden_id: ordenSB[0]?.id || null,
     });
@@ -4667,6 +4739,8 @@ async function generarReserva() {
   renderReservas();
   renderStats();
   renderProximas();
+  ['r_desc_tipo','r_desc_valor','r_desc_motivo'].forEach(id => { const el = document.getElementById(id); if (el) el.value = ''; });
+  const _rd = document.getElementById('r-desc-resumen'); if (_rd) _rd.style.display = 'none';
   mostrarToast('Reserva creada: ' + numReserva);
 }
 
@@ -4683,6 +4757,9 @@ function construirCorreosReserva(r) {
     : '';
   const costoEntrega = r.costoEntrega || 0;
   const costoRecibido = r.costoRecibido || 0;
+  const bloqueDescuento = (r.descuentoComercial || 0) > 0
+    ? `${nombreDescuento(r.descuentoTipo)}${r.descuentoTipo === 'porcentaje' && r.descuentoValor ? ' ' + r.descuentoValor + '%' : ''}${r.descuentoMotivo ? ' (' + r.descuentoMotivo + ')' : ''}: − ${formatCOP(r.descuentoComercial)}\n`
+    : '';
   const bloqueEntregaRecibido = (costoEntrega > 0 || costoRecibido > 0)
     ? (costoEntrega > 0 ? `Costo de entrega a domicilio: ${formatCOP(costoEntrega)}\n` : '') +
       (costoRecibido > 0 ? `Costo de recibido/devolución: ${formatCOP(costoRecibido)}\n` : '')
@@ -4750,7 +4827,7 @@ RESUMEN DE PAGO
 ━━━━━━━━━━━━━━━━━━━━━━━━━━
 Tarifa por período (24h): ${tarifaFmt}
 Depósito de garantía:     ${depositoFmt}
-${bloqueEntregaRecibido}TOTAL ESTIMADO:           ${totalFmt}
+${bloqueEntregaRecibido}${bloqueDescuento}TOTAL ESTIMADO:           ${totalFmt}
 ${bloqueAbono}
 ━━━━━━━━━━━━━━━━━━━━━━━━━━
 POLÍTICA DE RESERVA
@@ -4860,7 +4937,7 @@ DETALLE DE COSTOS
 ━━━━━━━━━━━━━━━━━━━━━━━━━━
 ${r.periodos} período(s) × ${tarifaFmt}    ${formatCOP(r.periodos * r.tarifa)}
 Depósito de garantía (reembolsable)  ${depositoFmt}
-${bloqueEntregaRecibido}──────────────────────────────────
+${bloqueEntregaRecibido}${bloqueDescuento}──────────────────────────────────
 TOTAL                                ${totalFmt}
 ${abono > 0 ? `Abono / anticipo pagado              ${abonoFmt}\nSaldo pendiente (entrega)            ${saldoFmt}\n` : ''}━━━━━━━━━━━━━━━━━━━━━━━━━━
 
@@ -5057,6 +5134,9 @@ function abrirModalEditarValores(num) {
   document.getElementById('ev_descuento_pico_placa').value = r.descuentoPicoPlaca || 0;
   document.getElementById('ev_descuento_horas_extra').value = r.descuentoHorasExtra || 0;
   document.getElementById('ev_abono').value = r.abono || 0;
+  document.getElementById('ev_desc_tipo').value = r.descuentoTipo || '';
+  document.getElementById('ev_desc_valor').value = r.descuentoValor || '';
+  document.getElementById('ev_desc_motivo').value = r.descuentoMotivo || '';
   actualizarTotalEditarValores();
   abrirModal('modal-editar-valores');
 }
@@ -5088,9 +5168,15 @@ function actualizarTotalEditarValores() {
   const abono = parseFloat(document.getElementById('ev_abono').value) || 0;
   const periodos = evCalcularPeriodos();
 
-  const total = Math.max(periodos * tarifa + deposito + costoEntrega + costoRecibido - descPP - descHoras, 0);
+  const dcEv = evDescuentoComercial(periodos, tarifa, descPP, descHoras);
+  const total = Math.max(periodos * tarifa + deposito + costoEntrega + costoRecibido - descPP - descHoras - dcEv, 0);
   const saldo = Math.max(total - abono, 0);
-  document.getElementById('ev-total-preview').innerHTML = `Nuevo total: <strong>${formatCOP(total)}</strong> · Saldo pendiente: <strong>${formatCOP(saldo)}</strong> (${periodos} período(s) × tarifa)`;
+  document.getElementById('ev-total-preview').innerHTML = `Nuevo total: <strong>${formatCOP(total)}</strong> · Saldo pendiente: <strong>${formatCOP(saldo)}</strong> (${periodos} período(s) × tarifa${dcEv > 0 ? ` · ${nombreDescuento(document.getElementById('ev_desc_tipo').value).toLowerCase()}: − ${formatCOP(dcEv)}` : ''})`;
+}
+
+function evDescuentoComercial(periodos, tarifa, descPP, descHoras) {
+  const base = Math.max(periodos * tarifa - descHoras - descPP, 0);
+  return calcularDescuentoComercial(document.getElementById('ev_desc_tipo').value, parseFloat(document.getElementById('ev_desc_valor').value) || 0, base).monto;
 }
 
 async function guardarValoresReserva() {
@@ -5111,7 +5197,11 @@ async function guardarValoresReserva() {
   const abono = parseFloat(document.getElementById('ev_abono').value) || 0;
   const periodos = evCalcularPeriodos();
 
-  const nuevoTotal = Math.max(periodos * tarifa + deposito + costoEntrega + costoRecibido - descPP - descHoras, 0);
+  const dcEv = evDescuentoComercial(periodos, tarifa, descPP, descHoras);
+  const evTipo = document.getElementById('ev_desc_tipo').value;
+  const evValor = parseFloat(document.getElementById('ev_desc_valor').value) || 0;
+  const evMotivo = (document.getElementById('ev_desc_motivo').value || '').trim();
+  const nuevoTotal = Math.max(periodos * tarifa + deposito + costoEntrega + costoRecibido - descPP - descHoras - dcEv, 0);
 
   try {
     await sbUpdate('ordenes', r.id, {
@@ -5123,6 +5213,10 @@ async function guardarValoresReserva() {
       costo_recibido: costoRecibido,
       descuento_pico_placa: descPP,
       descuento_horas_extra: descHoras,
+      descuento_comercial: dcEv,
+      descuento_tipo: dcEv > 0 ? evTipo : null,
+      descuento_valor: dcEv > 0 ? evValor : null,
+      descuento_motivo: dcEv > 0 ? (evMotivo || null) : null,
       abono: abono,
     });
 
@@ -5166,6 +5260,10 @@ async function guardarValoresReserva() {
   r.costoRecibido = costoRecibido;
   r.descuentoPicoPlaca = descPP;
   r.descuentoHorasExtra = descHoras;
+  r.descuentoComercial = dcEv;
+  r.descuentoTipo = dcEv > 0 ? evTipo : '';
+  r.descuentoValor = dcEv > 0 ? evValor : 0;
+  r.descuentoMotivo = dcEv > 0 ? evMotivo : '';
   r.abono = abono;
   r.total = nuevoTotal;
   r.saldoPendiente = Math.max(nuevoTotal - abono, 0);
