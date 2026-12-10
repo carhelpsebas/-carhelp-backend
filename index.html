@@ -6828,7 +6828,7 @@ async function abrirContabilidad() {
   const hoy = soloFecha(new Date());
   const inicioMes = soloFecha(new Date(new Date().getFullYear(), new Date().getMonth(), 1));
   document.getElementById('ct_fecha').value = hoy;
-  if (!document.getElementById('ct-filtro-desde').value) document.getElementById('ct-filtro-desde').value = inicioMes;
+  if (!document.getElementById('ct-filtro-desde').value) document.getElementById('ct-filtro-desde').value = '2026-01-01'; // por defecto se ve todo el historial
   if (!document.getElementById('ct-filtro-hasta').value) document.getElementById('ct-filtro-hasta').value = hoy;
 
   // Poblar selects de orden y vehículo
