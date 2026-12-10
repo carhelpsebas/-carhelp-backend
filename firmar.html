@@ -84,8 +84,20 @@ async function init(){
   if(info.estado==='firmado') return listo(true);
   if(info.estado==='vencido') return fin('Enlace vencido','Este enlace ya venció. Pide a Car Help que te envíe uno nuevo.');
   if(info.estado==='cancelado') return fin('Enlace cancelado','Este enlace fue reemplazado por uno más reciente. Revisa tu correo o contacta a Car Help.');
+  if(!esMovil()) return bloqueoPc();
   if(info.estado==='verificado') return paso3(); // ya verificó el correo
   paso1();
+}
+function esMovil(){ const ua=navigator.userAgent, t=navigator.maxTouchPoints||0;
+  return t>0 && (/Android|iPhone|iPad|iPod|Mobile/i.test(ua) || (/Macintosh/.test(ua) && t>1)); }
+function bloqueoPc(){
+  pasos(0); const url=location.href;
+  card.innerHTML=`<h2>Abre este enlace en tu celular</h2>
+  <p class="lead">Por seguridad, el contrato solo se firma desde un celular o una tableta (usamos tu cámara, tu ubicación y tu firma en pantalla).</p>
+  <div style="text-align:center"><img src="${API}/api/firma/${T}/qr.svg" alt="Código QR" style="width:200px;height:200px;border:1px solid #E4DBB9;padding:6px;background:#fff"><p class="lead" style="margin-top:8px">Escanea este código con la cámara de tu celular.</p></div>
+  <a class="btn" style="text-align:center;text-decoration:none" target="_blank" href="https://wa.me/?text=${encodeURIComponent('Firma tu contrato de Car Help desde tu celular: '+url)}">Enviarme el enlace por WhatsApp</a>
+  <button class="btn sec" id="bcp">Copiar enlace</button>`;
+  $('bcp').onclick=async()=>{ try{ await navigator.clipboard.writeText(url); $('bcp').textContent='Enlace copiado ✓' }catch(e){ prompt('Copia este enlace:',url) } };
 }
 function fin(t,p){ pasos(0); card.innerHTML=`<h2>${esc(t)}</h2><p class="lead">${esc(p)}</p><p class="lead">WhatsApp: <a href="https://wa.me/573107436082">+57 310 743 6082</a></p>`; }
 
@@ -137,10 +149,38 @@ function paso3(){
   pasos(3);
   const campos=[['frente','Cédula — frente','Foto clara, sin reflejos'],['reverso','Cédula — reverso','Foto clara, sin reflejos'],['licencia_frente','Licencia de conducción — frente','Debe estar vigente, foto clara'],['licencia_reverso','Licencia de conducción — reverso','Foto clara, sin reflejos'],['selfie','Selfie','Tu rostro de frente, buena luz']];
   card.innerHTML = `<h2>Tu identidad</h2><p class="lead">Sube las fotos de tu cédula, tu licencia de conducción y una selfie. Se guardan como evidencia de este contrato.</p>`+
-  campos.map(([k,t,s])=>`<div class="foto" id="f_${k}"><b>${t}</b><small>${s}</small><img id="i_${k}" alt=""><input type="file" accept="image/*" ${k==='selfie'?'capture="user"':''} data-k="${k}"></div>`).join('')+
+  campos.map(([k,t,s])=>`<div class="foto" id="f_${k}"><b>${t}</b><small>${s}</small><img id="i_${k}" alt=""><input type="file" accept="image/*" ${k==='selfie'?'capture="user"':'capture="environment"'} data-k="${k}"></div>`).join('')+
   `<button class="btn" id="b3" disabled>Continuar</button><div class="msg" id="msg" style="display:none"></div>`;
   document.querySelectorAll('.foto input').forEach(i=>i.onchange=onFoto);
+  if(navigator.mediaDevices && navigator.mediaDevices.getUserMedia){   // selfie en vivo: sin elegir de la galería
+    const inp=document.querySelector('#f_selfie input'); inp.disabled=true; inp.style.display='none';
+    $('f_selfie').querySelector('small').textContent='Toca aquí para abrir la cámara y tomarte la foto';
+    $('f_selfie').onclick=selfieEnVivo;
+  }
   $('b3').onclick = subirFotos;
+}
+let selfieModo='captura_dispositivo';
+async function selfieEnVivo(){
+  let stream;
+  try{ stream=await navigator.mediaDevices.getUserMedia({video:{facingMode:'user',width:{ideal:1280},height:{ideal:960}},audio:false}); }
+  catch(e){   // sin permiso de cámara: se usa la cámara del teléfono con el selector tradicional
+    msg('No pudimos abrir la cámara de la página. Se abrirá la cámara de tu teléfono.',true);
+    const inp=document.querySelector('#f_selfie input'); inp.disabled=false; inp.style.display=''; $('f_selfie').onclick=null; return; }
+  const ov=document.createElement('div');
+  ov.style.cssText='position:fixed;inset:0;background:#000;z-index:99;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;padding:12px';
+  ov.innerHTML='<video id="sv" autoplay playsinline muted style="width:100%;max-width:420px;max-height:70vh;object-fit:cover;transform:scaleX(-1);background:#111"></video><div style="color:#D6BA4B;font-size:13px">Centra tu rostro y toma la foto</div><div style="display:flex;gap:10px;width:100%;max-width:420px"><button class="btn sec" id="sc" style="margin:0">Cancelar</button><button class="btn" id="st" style="margin:0">Tomar foto</button></div>';
+  document.body.appendChild(ov); const v=ov.querySelector('#sv'); v.srcObject=stream;
+  const cerrar=()=>{ stream.getTracks().forEach(t=>t.stop()); ov.remove() };
+  ov.querySelector('#sc').onclick=cerrar;
+  ov.querySelector('#st').onclick=async()=>{
+    if(!v.videoWidth) return;
+    const s=Math.min(1,1280/Math.max(v.videoWidth,v.videoHeight)), c=document.createElement('canvas'); c.width=Math.round(v.videoWidth*s); c.height=Math.round(v.videoHeight*s);
+    c.getContext('2d').drawImage(v,0,0,c.width,c.height);
+    const blob=await new Promise(r=>c.toBlob(r,'image/jpeg',.88)); cerrar();
+    fotos.selfie=blob; selfieModo='camara_en_vivo';
+    const im=$('i_selfie'); im.src=c.toDataURL('image/jpeg',.4); im.style.display='block'; $('f_selfie').classList.add('ok'); msg('');
+    $('b3').disabled = !Object.values(fotos).every(Boolean);
+  };
 }
 async function reducir(file){ // reduce a ~1600px JPEG para subir rápido
   const url = URL.createObjectURL(file);
@@ -163,6 +203,7 @@ async function subirFotos(){
   const b=$('b3'); ocupado(b,'Subiendo…');
   const fd=new FormData();
   for (const k in fotos) fd.append(k, fotos[k], k+'.jpg');
+  fd.append('selfie_modo', selfieModo);
   try{ await api('/documentos',{method:'POST',body:fd}); paso4(); }
   catch(e){ libre(b); msg(e.message,true); }
 }
@@ -225,7 +266,7 @@ function firmaDataUrl(){   // PNG transparente; si pesa mucho se reduce
 async function firmar(){
   const b=$('b4'); ocupado(b,'Firmando…');
   try{
-    await api('/firmar',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({nombre:$('nom').value,documento:$('doc').value,acepta:$('a1').checked,autoriza_datos:$('a2').checked,licencia_numero:$('lnum').value,licencia_categoria:$('lcat').value,licencia_vencimiento:$('lven').value,firma_imagen:firmaDataUrl(),ubicacion:ubic})});
+    await api('/firmar',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({nombre:$('nom').value,documento:$('doc').value,acepta:$('a1').checked,autoriza_datos:$('a2').checked,licencia_numero:$('lnum').value,licencia_categoria:$('lcat').value,licencia_vencimiento:$('lven').value,firma_imagen:firmaDataUrl(),ubicacion:ubic,dispositivo:{tactil:navigator.maxTouchPoints||0,pantalla:screen.width+'x'+screen.height}})});
     listo(false);
   }catch(e){ libre(b); msg(e.message,true); }
 }

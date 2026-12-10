@@ -119,6 +119,8 @@ async function generarPdfFirmado({ original, c, nom, doc, ahora, ip, ua, contrat
   fila('Fecha y hora de la firma (Colombia)', fechaBogota(ahora))
   fila('Fecha y hora UTC', ahora.toISOString())
   fila('Dirección IP', ip || '—', { mono: true })
+  const dp = c.evidencia && c.evidencia.dispositivo
+  if (dp) fila('Tipo de dispositivo', `Celular o tableta con pantalla táctil${dp.pantalla ? ' (' + dp.pantalla + ' px)' : ''}`, { size: 9 })
   const ub = c.evidencia && c.evidencia.ubicacion
   if (ub) fila('Ubicación del dispositivo al firmar (GPS del navegador)', `Lat ${ub.lat}, Lng ${ub.lng} · precisión aprox. ${ub.precision_m} m · maps.google.com/?q=${ub.lat},${ub.lng}`, { size: 9 })
   fila('Dispositivo / navegador', ua || '—', { size: 8 })
@@ -141,6 +143,7 @@ async function generarPdfFirmado({ original, c, nom, doc, ahora, ip, ua, contrat
   fila('SHA-256 · licencia de conducción (frente)', ev.licencia_frente_sha256 || '—', { mono: true, size: 7.5 })
   fila('SHA-256 · licencia de conducción (reverso)', ev.licencia_reverso_sha256 || '—', { mono: true, size: 7.5 })
   fila('SHA-256 · selfie', ev.selfie_sha256 || '—', { mono: true, size: 7.5 })
+  if (ev.selfie_modo) fila('Selfie', ev.selfie_modo === 'camara_en_vivo' ? 'Tomada en vivo con la cámara desde la página de firma' : 'Tomada con la cámara del dispositivo', { size: 9 })
   if (firmaPng) fila('SHA-256 · firma dibujada', ev.firma_manuscrita_sha256 || '—', { mono: true, size: 7.5 })
   page.drawText('REGISTRO DE EVENTOS', { x: M, y, size: 7.5, font: serifB, color: oro }); y -= 13
   for (const e of eventos.filter(x => x.evento !== 'otp_incorrecto')) {
@@ -311,6 +314,10 @@ export function registrarFirma(app, { supabase }) {
         campos.evidencia = { ...(c.evidencia || {}), ...(campos.evidencia || {}), [`${nombre}_sha256`]: sha256(f.buffer) }
       }
       if (!Object.keys(campos).length) return res.status(400).json({ error: 'No se recibió ninguna foto.' })
+      if (campos.selfie_path) {   // cómo se tomó la selfie: cámara en vivo de la página o captura del dispositivo
+        const modo = req.body && req.body.selfie_modo === 'camara_en_vivo' ? 'camara_en_vivo' : 'captura_dispositivo'
+        campos.evidencia = { ...(c.evidencia || {}), ...(campos.evidencia || {}), selfie_modo: modo }
+      }
       await actualizar(c.id, campos)
       await evento(c.id, 'documentos_subidos', req, { campos: Object.keys(campos).filter(k => k !== 'evidencia') })
       const todo = DOCS.every(col => campos[col] || c[col])
@@ -326,6 +333,16 @@ export function registrarFirma(app, { supabase }) {
     res.send(fs.readFileSync(CONTRATO_PDF))
   }))
 
+  // ---- 6b) Código QR del enlace (para pasar la firma del computador al celular) ----
+  app.get('/api/firma/:token/qr.svg', envolver(async (req, res) => {
+    const c = await cargar(req.params.token)
+    if (!c || c.estado === 'cancelado') return res.status(404).json({ error: 'Enlace no válido' })
+    const { default: qrcode } = await import('qrcode-generator')
+    const q = qrcode(0, 'M'); q.addData(`${FIRMA_URL}?t=${c.token}`); q.make()
+    res.setHeader('Content-Type', 'image/svg+xml'); res.setHeader('Cache-Control', 'no-store')
+    res.send(q.createSvgTag({ cellSize: 6, margin: 2, scalable: true }))
+  }))
+
   // ---- 7) Firmar: genera el PDF con el certificado de evidencia ----
   app.post('/api/firma/:token/firmar', envolver(async (req, res) => {
     const c = await cargar(req.params.token)
@@ -333,7 +350,7 @@ export function registrarFirma(app, { supabase }) {
     if (c.estado === 'firmado') return res.status(409).json({ error: 'Este contrato ya fue firmado' })
     if (c.estado !== 'verificado' || vencido(c)) return res.status(403).json({ error: 'Primero verifica tu correo.' })
     if (!DOCS.every(col => c[col])) return res.status(400).json({ error: 'Faltan documentos: cédula (frente y reverso), licencia de conducción (frente y reverso) y selfie.' })
-    const { nombre, documento, acepta, autoriza_datos, licencia_numero, licencia_categoria, licencia_vencimiento, firma_imagen, ubicacion } = req.body || {}
+    const { nombre, documento, acepta, autoriza_datos, licencia_numero, licencia_categoria, licencia_vencimiento, firma_imagen, ubicacion, dispositivo } = req.body || {}
     if (!acepta || !autoriza_datos) return res.status(400).json({ error: 'Debes aceptar el contrato y autorizar el tratamiento de tus datos.' })
     const nom = titulo(String(nombre || '').slice(0, 120)), doc = String(documento || '').trim().slice(0, 40)
     if (nom.length < 3 || doc.length < 5) return res.status(400).json({ error: 'Escribe tu nombre completo y tu número de documento.' })
@@ -343,6 +360,10 @@ export function registrarFirma(app, { supabase }) {
     if (!/^(B1|B2|B3|C1|C2|C3)$/.test(lic.categoria)) return res.status(400).json({ error: 'Para alquilar un vehículo se requiere licencia de categoría B1 o superior (B1, B2, B3, C1, C2 o C3). Las categorías A1 y A2 son solo para motocicletas.' })
     const hoyBogota = new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Bogota' }).format(new Date())
     if (lic.vencimiento < hoyBogota) return res.status(400).json({ error: 'Tu licencia de conducción está vencida. No es posible firmar el contrato con una licencia vencida.' })
+    // solo desde celular o tableta (el iPad se identifica como Mac: se reconoce por su pantalla táctil)
+    const uaMovil = /Android|iPhone|iPad|iPod|Mobile/i.test(uaDe(req)) || (/Macintosh/.test(uaDe(req)) && Number(dispositivo && dispositivo.tactil) > 1)
+    if (!uaMovil) return res.status(403).json({ error: 'Por seguridad, este contrato solo se puede firmar desde un celular o una tableta. Abre el enlace desde tu celular.' })
+    const disp = { tipo: 'celular_o_tableta', tactil: Number(dispositivo && dispositivo.tactil) || 0, pantalla: String((dispositivo && dispositivo.pantalla) || '').slice(0, 20) }
     // ubicación (coordenadas que entrega el navegador tras el permiso del cliente)
     const la = Number(ubicacion && ubicacion.lat), lo = Number(ubicacion && ubicacion.lng), pr = Math.round(Number(ubicacion && ubicacion.precision_m))
     if (!ubicacion || !Number.isFinite(la) || !Number.isFinite(lo) || Math.abs(la) > 90 || Math.abs(lo) > 180 || (la === 0 && lo === 0))
@@ -356,7 +377,7 @@ export function registrarFirma(app, { supabase }) {
     const firmaRuta = `${c.id}/firma-manuscrita.png`
     const upF = await supabase.storage.from(BUCKET).upload(firmaRuta, firmaPng, { contentType: 'image/png', upsert: true })
     if (upF.error) throw new Error(upF.error.message)
-    c.evidencia = { ...(c.evidencia || {}), licencia: lic, ubicacion: ubi, firma_manuscrita_path: firmaRuta, firma_manuscrita_sha256: sha256(firmaPng) }
+    c.evidencia = { ...(c.evidencia || {}), licencia: lic, ubicacion: ubi, dispositivo: disp, firma_manuscrita_path: firmaRuta, firma_manuscrita_sha256: sha256(firmaPng) }
 
     const ahora = new Date()
     const ip = ipDe(req), ua = uaDe(req)
