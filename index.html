@@ -2550,6 +2550,7 @@
         <label>Foto de la factura / soporte (opcional)</label>
         <input type="file" id="dl_ajuste_factura_file" accept="image/*" onchange="dlPreviewFacturaAjuste(event)">
         <img id="dl_ajuste_factura_preview" style="display:none;max-width:100%;max-height:140px;border-radius:8px;margin-top:8px;border:1px solid var(--borde)">
+        <button type="button" class="btn-peligro" id="dl_ajuste_quitar_foto" style="display:none;margin-top:8px;font-size:0.74rem;padding:6px 14px" onclick="dlQuitarFacturaAjuste()">Quitar foto</button>
       </div>
       <button type="button" class="btn-agregar-cuadre" onclick="agregarAjusteLiquidacion()">+ Agregar cuadre / gasto</button>
 
@@ -2569,6 +2570,7 @@
         <label>Foto o PDF del comprobante</label>
         <input type="file" id="dl_comprobante_file" accept="image/*,application/pdf" onchange="dlPreviewComprobante(event)">
         <img id="dl_comprobante_preview" style="display:none;max-width:100%;max-height:140px;border-radius:8px;margin-top:8px;border:1px solid var(--borde)">
+        <button type="button" class="btn-peligro" id="dl_comprobante_quitar" style="display:none;margin-top:8px;font-size:0.74rem;padding:6px 14px" onclick="dlQuitarComprobante()">Quitar archivo</button>
       </div>
       <button type="button" class="btn-agregar-cuadre" onclick="agregarComprobantePago()">+ Agregar comprobante de pago</button>
 
@@ -7232,8 +7234,9 @@ let dlComprobanteArchivo = null;
 
 function dlPreviewFacturaAjuste(event) {
   const file = event.target.files[0];
-  if (!file) { dlAjusteFacturaArchivo = null; return; }
+  if (!file) { dlAjusteFacturaArchivo = null; dlQuitarFacturaAjuste(); return; }
   dlAjusteFacturaArchivo = file;
+  document.getElementById('dl_ajuste_quitar_foto').style.display = 'inline-flex';
   const reader = new FileReader();
   reader.onload = (e) => {
     const img = document.getElementById('dl_ajuste_factura_preview');
@@ -7245,8 +7248,9 @@ function dlPreviewFacturaAjuste(event) {
 
 function dlPreviewComprobante(event) {
   const file = event.target.files[0];
-  if (!file) { dlComprobanteArchivo = null; return; }
+  if (!file) { dlComprobanteArchivo = null; dlQuitarComprobante(); return; }
   dlComprobanteArchivo = file;
+  document.getElementById('dl_comprobante_quitar').style.display = 'inline-flex';
   const preview = document.getElementById('dl_comprobante_preview');
   if (file.type === 'application/pdf') {
     preview.style.display = 'none';
@@ -7255,6 +7259,27 @@ function dlPreviewComprobante(event) {
     reader.onload = (e) => { preview.src = e.target.result; preview.style.display = 'block'; };
     reader.readAsDataURL(file);
   }
+}
+
+// Quitar la foto/archivo que se acaba de seleccionar (antes de agregarlo)
+function dlQuitarFacturaAjuste() {
+  dlAjusteFacturaArchivo = null;
+  const f = document.getElementById('dl_ajuste_factura_file'); if (f) f.value = '';
+  const pv = document.getElementById('dl_ajuste_factura_preview'); if (pv) { pv.style.display = 'none'; pv.removeAttribute('src'); }
+  const b = document.getElementById('dl_ajuste_quitar_foto'); if (b) b.style.display = 'none';
+}
+function dlQuitarComprobante() {
+  dlComprobanteArchivo = null;
+  const f = document.getElementById('dl_comprobante_file'); if (f) f.value = '';
+  const pv = document.getElementById('dl_comprobante_preview'); if (pv) { pv.style.display = 'none'; pv.removeAttribute('src'); }
+  const b = document.getElementById('dl_comprobante_quitar'); if (b) b.style.display = 'none';
+}
+// Quitar solo la foto de un cuadre que ya estaba agregado (el cuadre se mantiene)
+function quitarFacturaAjusteLiquidacion(idx) {
+  const a = liqAjustesTrabajo[idx];
+  if (!a) return;
+  a.factura_url = null;
+  renderAjustesLiquidacion();
 }
 
 let liqComprobantesTrabajo = [];
@@ -7300,9 +7325,7 @@ async function agregarComprobantePago() {
 
   liqComprobantesTrabajo.push({ url, valor, fecha });
   document.getElementById('dl_comprobante_valor').value = '';
-  document.getElementById('dl_comprobante_file').value = '';
-  document.getElementById('dl_comprobante_preview').style.display = 'none';
-  dlComprobanteArchivo = null;
+  dlQuitarComprobante();
   renderComprobantesPago();
   mostrarToast('Comprobante agregado');
 }
@@ -7470,9 +7493,8 @@ async function abrirDetalleLiquidacion(vehiculoId) {
   document.getElementById('dl_ajuste_valor').value = '';
   document.getElementById('dl_ajuste_tipo').value = 'descontar';
 
-  dlComprobanteArchivo = null;
-  document.getElementById('dl_comprobante_file').value = '';
-  document.getElementById('dl_comprobante_preview').style.display = 'none';
+  dlQuitarComprobante();
+  dlQuitarFacturaAjuste();
   document.getElementById('dl_comprobante_valor').value = '';
   document.getElementById('dl_comprobante_fecha').value = soloFecha(new Date());
   liqComprobantesTrabajo = registro?.comprobantes_pago ? JSON.parse(JSON.stringify(registro.comprobantes_pago)) : [];
@@ -7497,7 +7519,7 @@ function renderAjustesLiquidacion() {
   }
   cont.innerHTML = liqAjustesTrabajo.map((a, i) => `
     <div style="display:flex;justify-content:space-between;align-items:center;background:var(--gris-oscuro);border:1px solid var(--borde);border-radius:8px;padding:8px 10px;margin-bottom:6px;font-size:0.78rem">
-      <span>${a.descripcion}${a.factura_url ? ` — <a href="${a.factura_url}" target="_blank" style="color:var(--dorado-suave)">ver factura</a>` : ''}</span>
+      <span>${a.descripcion}${a.factura_url ? ` — <a href="${a.factura_url}" target="_blank" style="color:var(--dorado-suave)">ver factura</a> · <a href="#" onclick="quitarFacturaAjusteLiquidacion(${i}); return false;" style="color:var(--rojo-alerta)">quitar foto</a>` : ''}</span>
       <span style="display:flex;align-items:center;gap:8px">
         <strong style="color:${a.valor < 0 ? 'var(--rojo-alerta)' : 'var(--verde-ok)'}">${a.valor < 0 ? '- ' : '+ '}${formatCOP(Math.abs(a.valor))}</strong>
         <button class="btn-peligro" style="font-size:0.68rem;padding:3px 8px" onclick="quitarAjusteLiquidacion(${i})">✕</button>
@@ -7538,9 +7560,7 @@ async function agregarAjusteLiquidacion() {
   document.getElementById('dl_ajuste_desc').value = '';
   document.getElementById('dl_ajuste_valor').value = '';
   document.getElementById('dl_ajuste_tipo').value = 'descontar';
-  document.getElementById('dl_ajuste_factura_file').value = '';
-  document.getElementById('dl_ajuste_factura_preview').style.display = 'none';
-  dlAjusteFacturaArchivo = null;
+  dlQuitarFacturaAjuste();
   renderAjustesLiquidacion();
 
   // Recalcular el monto final sugerido sumando los ajustes al valor actual del campo
