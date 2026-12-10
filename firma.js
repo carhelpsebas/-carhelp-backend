@@ -23,6 +23,12 @@ const OTP_MAX_ENVIOS   = 5
 const OTP_ESPERA_SEG   = 60
 
 const DOCS = ['cedula_frente_path', 'cedula_reverso_path', 'selfie_path', 'licencia_frente_path', 'licencia_reverso_path']
+// "sebastian mesa" / "SEBASTIAN MESA" -> "Sebastian Mesa" (deja intactas las palabras con mayúsculas y minúsculas mezcladas)
+const titulo = (t) => String(t).trim().replace(/\s+/g, ' ').split(' ').map((w, i) => {
+  if (w !== w.toLowerCase() && w !== w.toUpperCase()) return w
+  const l = w.toLowerCase()
+  return (i > 0 && ['de', 'del', 'la', 'las', 'los', 'y', 'e'].includes(l)) ? l : l.charAt(0).toUpperCase() + l.slice(1)
+}).join(' ')
 const sha256 = (s) => crypto.createHash('sha256').update(s).digest('hex')   // acepta texto o Buffer
 const ipDe = (req) => String(req.headers['x-forwarded-for'] || req.socket?.remoteAddress || '').split(',')[0].trim()
 const uaDe = (req) => String(req.headers['user-agent'] || '').slice(0, 300)
@@ -70,7 +76,7 @@ const fechaBogota = (d) => new Intl.DateTimeFormat('es-CO', { timeZone: 'America
 const NOMBRES_EV = { creado: 'Contrato generado', enlace_enviado: 'Enlace de firma enviado al correo', otp_enviado: 'Código de verificación enviado al correo',
   correo_verificado: 'Correo verificado con código', guardado_en_drive: 'Copia guardada en Google Drive', documentos_subidos: 'Cédula, licencia de conducción y selfie cargadas', firmado: 'Contrato firmado' }
 
-async function generarPdfFirmado({ original, c, nom, doc, ahora, ip, ua, contratoHash, eventos }) {
+async function generarPdfFirmado({ original, c, nom, doc, ahora, ip, ua, contratoHash, eventos, firmaPng }) {
   const pdf = await PDFDocument.load(original)
   const page = pdf.addPage([595.28, 841.89])
   const serif = await pdf.embedFont(StandardFonts.TimesRoman)
@@ -104,6 +110,7 @@ async function generarPdfFirmado({ original, c, nom, doc, ahora, ip, ua, contrat
   }
   const r = (c.evidencia && c.evidencia.resumen) || {}
   fila('Documento', 'Anexo de condiciones generales del contrato de alquiler vehicular — Car Help S.A.S. (NIT 901.697.903-5)')
+  const yFirmante = y
   fila('Firmante', `${nom} · Documento ${doc}`)
   fila('Correo verificado', c.cliente_email)
   const li = (c.evidencia && c.evidencia.licencia) || null
@@ -115,11 +122,24 @@ async function generarPdfFirmado({ original, c, nom, doc, ahora, ip, ua, contrat
   fila('Dispositivo / navegador', ua || '—', { size: 8 })
   fila('Huella digital SHA-256 del contrato (páginas originales)', contratoHash, { mono: true, size: 8 })
   const ev = (c.evidencia || {})
+  if (firmaPng) {   // firma dibujada por el cliente, a la derecha de los datos del firmante
+    try {
+      const img = await pdf.embedPng(firmaPng)
+      const bw = 190, bh = 74, bx = W - M - bw, by = yFirmante - bh + 8
+      page.drawText('FIRMA DEL ARRENDATARIO', { x: bx, y: yFirmante, size: 7.5, font: serifB, color: oro })
+      const esc = Math.min((bw - 12) / img.width, (bh - 22) / img.height)
+      const iw = img.width * esc, ih = img.height * esc
+      page.drawImage(img, { x: bx + (bw - iw) / 2, y: by + 12, width: iw, height: ih })
+      page.drawLine({ start: { x: bx, y: by + 10 }, end: { x: bx + bw, y: by + 10 }, thickness: 0.6, color: oro2 })
+      page.drawText(nom, { x: bx, y: by, size: 7.5, font: serif, color: gris })
+    } catch (e) { console.error('[firma] firma manuscrita en pdf', e.message) }
+  }
   fila('SHA-256 · cédula (frente)', ev.frente_sha256 || '—', { mono: true, size: 7.5 })
   fila('SHA-256 · cédula (reverso)', ev.reverso_sha256 || '—', { mono: true, size: 7.5 })
   fila('SHA-256 · licencia de conducción (frente)', ev.licencia_frente_sha256 || '—', { mono: true, size: 7.5 })
   fila('SHA-256 · licencia de conducción (reverso)', ev.licencia_reverso_sha256 || '—', { mono: true, size: 7.5 })
   fila('SHA-256 · selfie', ev.selfie_sha256 || '—', { mono: true, size: 7.5 })
+  if (firmaPng) fila('SHA-256 · firma dibujada', ev.firma_manuscrita_sha256 || '—', { mono: true, size: 7.5 })
   page.drawText('REGISTRO DE EVENTOS', { x: M, y, size: 7.5, font: serifB, color: oro }); y -= 13
   for (const e of eventos.filter(x => x.evento !== 'otp_incorrecto')) {
     const t = `${fechaBogota(e.created_at)} — ${NOMBRES_EV[e.evento] || e.evento}`
@@ -127,7 +147,7 @@ async function generarPdfFirmado({ original, c, nom, doc, ahora, ip, ua, contrat
     if (y < 120) break
   }
   page.drawText(`${fechaBogota(ahora)} — Contrato firmado`, { x: M, y, size: 8.5, font: serif, color: negro }); y -= 18
-  const nota = 'El firmante declaró haber leído y aceptado este Anexo y autorizó el tratamiento de sus datos personales, incluida su imagen, documento de identidad y licencia de conducción como evidencia de identidad. La firma se realizó mediante enlace personal, verificación de correo electrónico con código de un solo uso y carga de documento de identidad, licencia de conducción y fotografía. La evidencia original se conserva cifrada en los servidores de Car Help S.A.S. Firma electrónica simple conforme a la Ley 527 de 1999 y el Decreto 2364 de 2012.'
+  const nota = 'El firmante declaró haber leído y aceptado este Anexo y autorizó el tratamiento de sus datos personales, incluida su imagen, documento de identidad y licencia de conducción como evidencia de identidad. La firma se realizó mediante enlace personal, verificación de correo electrónico con código de un solo uso, carga de documento de identidad, licencia de conducción y fotografía, y trazo de la firma del firmante en pantalla. La evidencia original se conserva cifrada en los servidores de Car Help S.A.S. Firma electrónica simple conforme a la Ley 527 de 1999 y el Decreto 2364 de 2012.'
   for (const l of wrap(nota, serif, 8, W - 2 * M)) { page.drawText(l, { x: M, y, size: 8, font: serif, color: gris }); y -= 10.5 }
   pdf.setTitle('Contrato de alquiler vehicular — firmado'); pdf.setAuthor('Car Help S.A.S.')
   return await pdf.save()
@@ -158,7 +178,7 @@ export function registrarFirma(app, { supabase }) {
   // ------------------------------------------------------------
   // Google Drive: se activa solo si existen DRIVE_WEBHOOK_URL y DRIVE_SECRET
   // ------------------------------------------------------------
-  async function guardarEnDrive({ c, nom, doc, ahora, ip, pdf, pdfHash, contratoHash }) {
+  async function guardarEnDrive({ c, nom, doc, ahora, ip, pdf, pdfHash, contratoHash, firmaPng }) {
     const url = process.env.DRIVE_WEBHOOK_URL, secreto = process.env.DRIVE_SECRET
     if (!url || !secreto) return
     const r = (c.evidencia && c.evidencia.resumen) || {}
@@ -170,6 +190,7 @@ export function registrarFirma(app, { supabase }) {
       const ext = c[col].split('.').pop() || 'jpg'
       archivos.push({ nombre: `${nombre}.${ext}`, mime: `image/${ext === 'jpg' ? 'jpeg' : ext}`, base64: Buffer.from(await data.arrayBuffer()).toString('base64') })
     }
+    if (firmaPng) archivos.push({ nombre: 'Firma-dibujada.png', mime: 'image/png', base64: firmaPng.toString('base64') })
     const partes = new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Bogota', year: 'numeric', month: '2-digit', day: '2-digit' }).format(ahora).split('-')
     const datos = [
       `Cliente: ${nom}`, `Documento: ${doc}`, `Correo: ${c.cliente_email}`,
@@ -309,9 +330,9 @@ export function registrarFirma(app, { supabase }) {
     if (c.estado === 'firmado') return res.status(409).json({ error: 'Este contrato ya fue firmado' })
     if (c.estado !== 'verificado' || vencido(c)) return res.status(403).json({ error: 'Primero verifica tu correo.' })
     if (!DOCS.every(col => c[col])) return res.status(400).json({ error: 'Faltan documentos: cédula (frente y reverso), licencia de conducción (frente y reverso) y selfie.' })
-    const { nombre, documento, acepta, autoriza_datos, licencia_numero, licencia_categoria, licencia_vencimiento } = req.body || {}
+    const { nombre, documento, acepta, autoriza_datos, licencia_numero, licencia_categoria, licencia_vencimiento, firma_imagen } = req.body || {}
     if (!acepta || !autoriza_datos) return res.status(400).json({ error: 'Debes aceptar el contrato y autorizar el tratamiento de tus datos.' })
-    const nom = String(nombre || '').trim().slice(0, 120), doc = String(documento || '').trim().slice(0, 40)
+    const nom = titulo(String(nombre || '').slice(0, 120)), doc = String(documento || '').trim().slice(0, 40)
     if (nom.length < 3 || doc.length < 5) return res.status(400).json({ error: 'Escribe tu nombre completo y tu número de documento.' })
 
     const lic = { numero: String(licencia_numero || '').trim().slice(0, 30), categoria: String(licencia_categoria || '').trim().slice(0, 4).toUpperCase(), vencimiento: String(licencia_vencimiento || '').trim() }
@@ -319,7 +340,15 @@ export function registrarFirma(app, { supabase }) {
     if (!/^(B1|B2|B3|C1|C2|C3)$/.test(lic.categoria)) return res.status(400).json({ error: 'Para alquilar un vehículo se requiere licencia de categoría B1 o superior (B1, B2, B3, C1, C2 o C3). Las categorías A1 y A2 son solo para motocicletas.' })
     const hoyBogota = new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Bogota' }).format(new Date())
     if (lic.vencimiento < hoyBogota) return res.status(400).json({ error: 'Tu licencia de conducción está vencida. No es posible firmar el contrato con una licencia vencida.' })
-    c.evidencia = { ...(c.evidencia || {}), licencia: lic }
+    // firma dibujada (PNG en data URL, trazo sobre fondo transparente)
+    const m = /^data:image\/png;base64,([A-Za-z0-9+/=]+)$/.exec(String(firma_imagen || ''))
+    const firmaPng = m ? Buffer.from(m[1], 'base64') : null
+    if (!firmaPng || firmaPng.length < 600 || firmaPng.length > 250000 || firmaPng.subarray(0, 4).toString('hex') !== '89504e47')
+      return res.status(400).json({ error: 'Dibuja tu firma en el recuadro antes de firmar.' })
+    const firmaRuta = `${c.id}/firma-manuscrita.png`
+    const upF = await supabase.storage.from(BUCKET).upload(firmaRuta, firmaPng, { contentType: 'image/png', upsert: true })
+    if (upF.error) throw new Error(upF.error.message)
+    c.evidencia = { ...(c.evidencia || {}), licencia: lic, firma_manuscrita_path: firmaRuta, firma_manuscrita_sha256: sha256(firmaPng) }
 
     const ahora = new Date()
     const ip = ipDe(req), ua = uaDe(req)
@@ -327,7 +356,7 @@ export function registrarFirma(app, { supabase }) {
     const contratoHash = sha256(original)
     const { data: evs } = await supabase.from('firma_eventos').select('evento,created_at').eq('contrato_id', c.id).order('created_at', { ascending: true })
 
-    const pdf = await generarPdfFirmado({ original, c, nom, doc, ahora, ip, ua, contratoHash, eventos: evs || [] })
+    const pdf = await generarPdfFirmado({ original, c, nom, doc, ahora, ip, ua, contratoHash, eventos: evs || [], firmaPng })
     const pdfHash = sha256(Buffer.from(pdf))
     const ruta = `${c.id}/contrato-firmado.pdf`
     const up = await supabase.storage.from(BUCKET).upload(ruta, Buffer.from(pdf), { contentType: 'application/pdf', upsert: true })
@@ -358,7 +387,7 @@ export function registrarFirma(app, { supabase }) {
     } catch (e) { console.error('[firma] correo de copia', e.message) }
 
     // Copia ordenada en Google Drive (año / mes / día / cliente)
-    await guardarEnDrive({ c, nom, doc, ahora, ip, pdf, pdfHash, contratoHash }).catch(e => console.error('[firma] drive', e.message))
+    await guardarEnDrive({ c, nom, doc, ahora, ip, pdf, pdfHash, contratoHash, firmaPng }).catch(e => console.error('[firma] drive', e.message))
   }))
 
   // ---- 8) Descargar el PDF firmado (quien tenga el enlace personal) ----

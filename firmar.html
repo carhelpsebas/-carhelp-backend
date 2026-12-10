@@ -41,6 +41,11 @@ input[type=text]:focus,input[type=date]:focus,select:focus{outline:2px solid #C9
 small.pie{display:block;text-align:center;color:#777;margin-top:18px;font-size:11px}
 a{color:#927B35}
 .oculto{display:none}
+.firma-box{position:relative;border:1.5px dashed #C9AE45;background:#fff;margin-top:6px;border-radius:2px}
+.firma-box canvas{display:block;width:100%;height:auto;aspect-ratio:600/220;touch-action:none;cursor:crosshair}
+.firma-hint{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;color:#B9B2A0;font-size:14px;pointer-events:none;text-transform:none;letter-spacing:0;font-weight:400}
+.firma-bar{display:flex;justify-content:space-between;align-items:center;font-size:12px;color:#777;margin:4px 0 6px;text-transform:none;letter-spacing:0;font-weight:400}
+.firma-bar button{background:none;border:1px solid #C9AE45;color:#927B35;padding:5px 12px;font-size:12px;cursor:pointer}
 .autoriza{font-size:12px;color:#555;background:#fcfbef;border:1px solid #E4DBB9;padding:10px;max-height:110px;overflow:auto;margin-top:6px;text-transform:none;letter-spacing:0;font-weight:400}
 </style>
 </head>
@@ -170,17 +175,38 @@ function paso4(){
   <label for="lcat">Categoría</label>
   <select id="lcat"><option value="">Selecciona…</option><option value="B1">B1 — Automóviles, camperos y camionetas (particular)</option><option value="B2">B2 — Camiones rígidos, buses y busetas (particular)</option><option value="B3">B3 — Articulados y tractocamiones (particular)</option><option value="C1">C1 — Automóviles, taxis y camionetas (servicio público)</option><option value="C2">C2 — Camiones rígidos, buses y busetas (público)</option><option value="C3">C3 — Vehículos articulados (público)</option></select><small style="color:#666;display:block;margin-top:4px;text-transform:none;letter-spacing:0;font-size:12px">Para alquilar se requiere mínimo categoría B1. Si tu licencia es solo A1 o A2 (motocicleta) no podrás firmar.</small>
   <label for="lven">Fecha de vencimiento</label><input type="date" id="lven">
+  <label>Dibuja tu firma</label>
+  <div class="firma-box"><canvas id="cv" width="600" height="220"></canvas><span class="firma-hint" id="fh">Firma aquí con el dedo o el mouse</span></div>
+  <div class="firma-bar"><span>Debe parecerse a tu firma de la cédula.</span><button type="button" id="fb">Borrar</button></div>
   <label class="chk"><input type="checkbox" id="a1"> <span>Acepto el contrato de alquiler vehicular y sus condiciones, y firmo electrónicamente.</span></label>
   <label class="chk"><input type="checkbox" id="a2"> <span>Autorizo a Car Help S.A.S. a tratar mis datos personales, incluidos mi imagen y documento de identidad (datos sensibles), para verificar mi identidad y conservar la evidencia de este contrato (Ley 1581 de 2012). No estoy obligado a autorizar el tratamiento de datos sensibles, pero sin ello no es posible firmar en línea.</span></label>
   <button class="btn" id="b4" disabled>Firmar contrato</button><div class="msg" id="msg" style="display:none"></div>`;
-  const val=()=>{ $('b4').disabled = !($('a1').checked && $('a2').checked && $('nom').value.trim().length>=3 && $('doc').value.trim().length>=5 && $('lnum').value.trim().length>=5 && $('lcat').value && $('lven').value) };
+  const val=()=>{ $('b4').disabled = !(tinta>=180 && $('a1').checked && $('a2').checked && $('nom').value.trim().length>=3 && $('doc').value.trim().length>=5 && $('lnum').value.trim().length>=5 && $('lcat').value && $('lven').value) };
   ['a1','a2','nom','doc','lnum','lcat','lven'].forEach(i=>{$(i).addEventListener('input',val);$(i).addEventListener('change',val)});
   $('b4').onclick = firmar;
+  iniciarFirma(val);
+}
+let tinta = 0;   // largo total del trazo dibujado (evita firmas vacías o un simple punto)
+function iniciarFirma(val){
+  tinta = 0;
+  const cv=$('cv'), ctx=cv.getContext('2d'); let dib=false, ux=0, uy=0;
+  ctx.lineWidth=3.2; ctx.lineCap='round'; ctx.lineJoin='round'; ctx.strokeStyle='#1D1D1B';
+  const pos=e=>{ const r=cv.getBoundingClientRect(); return [(e.clientX-r.left)*cv.width/r.width,(e.clientY-r.top)*cv.height/r.height] };
+  cv.addEventListener('pointerdown',e=>{ e.preventDefault(); cv.setPointerCapture(e.pointerId); dib=true; [ux,uy]=pos(e); ctx.beginPath(); ctx.arc(ux,uy,1.6,0,6.3); ctx.fillStyle='#1D1D1B'; ctx.fill(); $('fh').style.display='none' });
+  cv.addEventListener('pointermove',e=>{ if(!dib) return; e.preventDefault(); const [x,y]=pos(e); ctx.beginPath(); ctx.moveTo(ux,uy); ctx.lineTo(x,y); ctx.stroke(); tinta+=Math.hypot(x-ux,y-uy); ux=x; uy=y; val() });
+  const fin=()=>{ dib=false; val() };
+  cv.addEventListener('pointerup',fin); cv.addEventListener('pointercancel',fin);
+  $('fb').onclick=()=>{ ctx.clearRect(0,0,cv.width,cv.height); tinta=0; $('fh').style.display=''; val() };
+}
+function firmaDataUrl(){   // PNG transparente; si pesa mucho se reduce
+  const cv=$('cv'); let u=cv.toDataURL('image/png');
+  for(const w of [420,300]){ if(u.length<=90000) break; const t=document.createElement('canvas'); t.width=w; t.height=Math.round(cv.height*w/cv.width); t.getContext('2d').drawImage(cv,0,0,t.width,t.height); u=t.toDataURL('image/png') }
+  return u;
 }
 async function firmar(){
   const b=$('b4'); ocupado(b,'Firmando…');
   try{
-    await api('/firmar',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({nombre:$('nom').value,documento:$('doc').value,acepta:$('a1').checked,autoriza_datos:$('a2').checked,licencia_numero:$('lnum').value,licencia_categoria:$('lcat').value,licencia_vencimiento:$('lven').value})});
+    await api('/firmar',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({nombre:$('nom').value,documento:$('doc').value,acepta:$('a1').checked,autoriza_datos:$('a2').checked,licencia_numero:$('lnum').value,licencia_categoria:$('lcat').value,licencia_vencimiento:$('lven').value,firma_imagen:firmaDataUrl()})});
     listo(false);
   }catch(e){ libre(b); msg(e.message,true); }
 }
