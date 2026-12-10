@@ -2580,6 +2580,7 @@
       <button class="btn-secundario" onclick="abrirHistorialLiquidaciones()">Ver historial completo</button>
       <button class="btn-secundario" onclick="cerrarModal('modal-detalle-liquidacion')">Cerrar</button>
       <button class="btn-secundario" id="dl-btn-reenviar-igual" style="display:none" onclick="reenviarUltimoCorreoLiquidacion()">Reenviar el mismo correo</button>
+      <button class="btn-secundario" id="dl-btn-guardar-sin-correo" style="display:none" onclick="guardarLiquidacionSinCorreo()">Guardar sin enviar correo</button>
       <button class="btn-primario" id="dl-btn-guardar" onclick="guardarDetalleLiquidacion()">Guardar y enviar</button>
     </div>
   </div>
@@ -7221,8 +7222,74 @@ async function renderLiquidaciones() {
     </div>`;
   }));
 
-  cont.innerHTML = `<div class="lista-cards">${filas.join('')}</div>`;
+  cont.innerHTML = `<div class="lista-cards">${filas.join('')}</div>` + await htmlLiquidacionesRealizadas();
   document.getElementById('ct-pendiente-liquidar').textContent = formatCOP(totalPendienteGlobal);
+}
+
+// ── Liquidaciones ya realizadas: siempre visibles para editar, adjuntar pagos y reenviar ──
+function resumenPagosLiquidacion(h) {
+  const monto = parseFloat(h.monto_final ?? h.monto_liquidado) || 0;
+  const comps = h.comprobantes_pago || [];
+  const pagado = comps.reduce((a, c) => a + (parseFloat(c.valor) || 0), 0);
+  let estado, color;
+  if (pagado > 0 && pagado >= monto) { estado = 'Pagada'; color = 'var(--verde-ok)'; }
+  else if (pagado > 0) { estado = 'Pago parcial'; color = 'var(--dorado-suave)'; }
+  else if (comps.length > 0) { estado = 'Comprobante adjunto'; color = 'var(--dorado-suave)'; }
+  else { estado = 'Sin pago registrado'; color = 'var(--rojo-alerta)'; }
+  return { monto, comps, pagado, saldo: Math.max(0, monto - pagado), estado, color };
+}
+
+async function htmlLiquidacionesRealizadas() {
+  let lista = [];
+  try { lista = await sbSelect('liquidaciones', '&order=created_at.desc&limit=60'); }
+  catch (e) { return '<div class="item-detalle" style="margin-top:16px;color:var(--rojo-alerta)">No se pudo cargar las liquidaciones realizadas.</div>'; }
+  if (!lista.length) return '';
+  const tarjetas = lista.map(h => {
+    const v = vehiculos.find(x => x.id === h.vehiculo_id);
+    const r = resumenPagosLiquidacion(h);
+    const nums = (h.ordenes_incluidas || []).map(id => (reservas.find(x => x.id === id) || {}).num_reserva).filter(Boolean).join(', ');
+    return `
+    <div class="item-card">
+      <div class="item-info">
+        <div class="item-titulo">${v ? v.nombre : 'Vehículo'} ${v && v.placa ? '(' + v.placa + ')' : ''} <span class="num-reserva">${nums || (h.tipo === 'aliado' ? 'Aliado' : 'Propietario')}</span></div>
+        <div class="item-detalle">${fmtFecha(h.periodo_inicio)} → ${fmtFecha(h.periodo_fin)} · Liquidación <strong>${formatCOP(r.monto)}</strong></div>
+        <div class="item-detalle">Pagado: <strong>${formatCOP(r.pagado)}</strong> · Saldo: <strong>${formatCOP(r.saldo)}</strong> · ${r.comps.length} pago(s) adjunto(s)</div>
+        <div style="font-size:0.72rem;margin-top:4px;color:${r.color};font-weight:700">${r.estado}</div>
+      </div>
+      <div style="display:flex;flex-direction:column;gap:6px;align-items:flex-end">
+        <button class="btn-primario" style="font-size:0.7rem;padding:6px 12px" onclick="abrirLiquidacionRealizada('${h.id}')">Editar / adjuntar pagos</button>
+        <button class="btn-secundario" style="font-size:0.7rem;padding:6px 12px" onclick="reenviarCorreoDesdeHistorial('${h.id}')">Reenviar correo</button>
+      </div>
+    </div>`;
+  }).join('');
+  return `<div class="seccion-label" style="margin-top:22px">Liquidaciones realizadas (editar, adjuntar pagos, reenviar)</div><div class="lista-cards">${tarjetas}</div>`;
+}
+
+async function abrirLiquidacionRealizada(liqId) {
+  let registro = null;
+  try { registro = (await sbSelect('liquidaciones', `&id=eq.${liqId}`))[0] || null; } catch (e) {}
+  if (!registro) { mostrarToast('No se pudo cargar esa liquidación', '#E05252'); return; }
+  const v = vehiculos.find(x => x.id === registro.vehiculo_id);
+  if (!v) { mostrarToast('Vehículo no encontrado', '#E05252'); return; }
+  const ids = registro.ordenes_incluidas || [];
+  const rentas = ids.map(id => reservas.find(r => r.id === id)).filter(Boolean).map(r => ({
+    id: r.id, num_reserva: r.num_reserva, nombre: r.nombre, fecha_inicio: r.fecha_inicio, fecha_fin: r.fecha_fin,
+    dias: r.periodos || (diasEntre(r.fecha_inicio, r.fecha_fin) + 1)
+  }));
+  // Solo se edita como "por rentas" si todas las rentas originales se encuentran; si no, se conservan sus vínculos tal cual
+  const porRentas = registro.tipo === 'aliado' && ids.length > 0 && rentas.length === ids.length;
+  const clave = 'liq_' + registro.id;
+  liqDatosPeriodo[clave] = {
+    vehiculo: v, esAliadoPorRentas: porRentas,
+    pendientesDetalle: porRentas ? rentas : [],
+    idsIncluidos: porRentas ? ids : [],
+    dias: registro.dias_utilizados || 0, montoBase: parseFloat(registro.monto_liquidado) || 0,
+    ingresos: parseFloat(registro.ingresos) || 0, gastosPropietario: parseFloat(registro.gastos_deducidos) || 0, gastosEmpresa: 0,
+    periodoLabel: `${fmtFecha(registro.periodo_inicio)} al ${fmtFecha(registro.periodo_fin)}`,
+    ciclo: { inicio: registro.periodo_inicio, fin: registro.periodo_fin },
+    gastosListaPropietario: [], registro
+  };
+  abrirDetalleLiquidacion(clave);
 }
 
 /* ── Detalle de liquidación: cuadres, edición y reenvío ── */
@@ -7287,11 +7354,14 @@ let liqComprobantesTrabajo = [];
 function renderComprobantesPago() {
   const cont = document.getElementById('dl-comprobantes-lista');
   if (!cont) return;
+  const montoLiq = parseFloat((document.getElementById('dl_monto_final') || {}).value) || 0;
+  const pagadoTot = liqComprobantesTrabajo.reduce((a, c) => a + (parseFloat(c.valor) || 0), 0);
+  const resumenPagos = `<div style="font-size:0.8rem;margin-bottom:8px">Total pagado: <strong style="color:var(--verde-ok)">${formatCOP(pagadoTot)}</strong>${montoLiq ? ` · Saldo por pagar: <strong style="color:${montoLiq - pagadoTot > 0 ? 'var(--rojo-alerta)' : 'var(--verde-ok)'}">${formatCOP(Math.max(0, montoLiq - pagadoTot))}</strong>` : ''}</div>`;
   if (liqComprobantesTrabajo.length === 0) {
-    cont.innerHTML = '<div style="font-size:0.78rem;color:var(--blanco-suave);padding:6px 0">Sin comprobantes de pago registrados todavía.</div>';
+    cont.innerHTML = resumenPagos + '<div style="font-size:0.78rem;color:var(--blanco-suave);padding:6px 0">Sin comprobantes de pago registrados todavía.</div>';
     return;
   }
-  cont.innerHTML = liqComprobantesTrabajo.map((c, i) => `
+  cont.innerHTML = resumenPagos + liqComprobantesTrabajo.map((c, i) => `
     <div style="display:flex;justify-content:space-between;align-items:center;background:var(--gris-oscuro);border:1px solid var(--borde);border-radius:8px;padding:8px 10px;margin-bottom:6px;font-size:0.78rem">
       <span>${fmtFecha(c.fecha)}${c.valor ? ` — ${formatCOP(c.valor)}` : ''} — <a href="${c.url}" target="_blank" style="color:var(--dorado-suave)">ver comprobante</a></span>
       <button class="btn-peligro" style="font-size:0.68rem;padding:3px 8px" onclick="quitarComprobantePago(${i})">✕</button>
@@ -7506,6 +7576,7 @@ async function abrirDetalleLiquidacion(vehiculoId) {
 
   document.getElementById('dl-btn-guardar').textContent = registro ? 'Guardar y reenviar corregida' : 'Guardar y enviar';
   document.getElementById('dl-btn-reenviar-igual').style.display = registro ? 'inline-flex' : 'none';
+  document.getElementById('dl-btn-guardar-sin-correo').style.display = registro ? 'inline-flex' : 'none';
 
   renderAjustesLiquidacion();
   abrirModal('modal-detalle-liquidacion');
@@ -7628,6 +7699,8 @@ WhatsApp: +57 310 743 6082`;
 
 // Evita que un doble clic registre la misma liquidación dos veces (y duplique el egreso contable)
 let _guardandoLiquidacion = false;
+let _liqSinCorreo = false;
+async function guardarLiquidacionSinCorreo() { _liqSinCorreo = true; try { await guardarDetalleLiquidacion(); } finally { _liqSinCorreo = false; } }
 async function guardarDetalleLiquidacion() {
   if (_guardandoLiquidacion) return;
   _guardandoLiquidacion = true;
@@ -7706,10 +7779,10 @@ async function _guardarDetalleLiquidacionInterno() {
       monto_liquidado: ctx.montoBase || montoFinal,
       monto_final: montoFinal,
       ajustes: liqAjustesTrabajo,
-      correo_enviado: !!correo,
+      correo_enviado: (_liqSinCorreo && registro) ? !!registro.correo_enviado : !!correo,
       correo_destino: correo || null,
       movimiento_id: registro?.movimiento_id || nuevoMovimientoId || null,
-      ordenes_incluidas: esAliadoPorRentas ? (idsIncluidos || []) : [],
+      ordenes_incluidas: esAliadoPorRentas ? (idsIncluidos || []) : (registro?.ordenes_incluidas || []),
       comprobantes_pago: liqComprobantesTrabajo
     };
 
@@ -7724,7 +7797,7 @@ async function _guardarDetalleLiquidacionInterno() {
     return;
   }
 
-  if (correo || true) {
+  if (!_liqSinCorreo) {
     const esFijo = v.propietarioTipoLiq === 'fijo';
     const brutoPropietario = esFijo ? (v.propietarioValorFijo || 0) : (ingresos * (v.propietarioPorcentaje || 0) / 100);
     const bloqueAjustes = liqAjustesTrabajo.length > 0
@@ -7764,7 +7837,8 @@ WhatsApp: +57 310 743 6082`;
     await enviarCorreoDirecto('rdacarhelp@gmail.com', asuntoCorreo, cuerpo);
   }
 
-  mostrarToast(`Liquidación ${esCorreccion ? 'corregida y reenviada' : 'guardada y enviada'}${correo ? ' (con copia a contabilidad)' : ' — sin correo al propietario/aliado por falta de email, pero se envió copia a contabilidad'}`);
+  if (_liqSinCorreo) { mostrarToast('Liquidación guardada (sin enviar correo)'); }
+  else mostrarToast(`Liquidación ${esCorreccion ? 'corregida y reenviada' : 'guardada y enviada'}${correo ? ' (con copia a contabilidad)' : ' — sin correo al propietario/aliado por falta de email, pero se envió copia a contabilidad'}`);
   cerrarModal('modal-detalle-liquidacion');
   await cargarMovimientosContables();
   await renderLiquidaciones();
