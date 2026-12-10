@@ -759,6 +759,17 @@
 .btn-contrato .ct-txt{display:flex;flex-direction:column}
 .btn-contrato .ct-tit{font-size:0.72rem;font-weight:700;letter-spacing:.12em;text-transform:uppercase}
 .btn-contrato .ct-est{font-size:0.66rem;color:#bdb38a}
+.estado-res{display:inline-flex;flex-wrap:wrap;align-items:center;gap:2px;background:#0A0A0A;border:1px solid #C9AE45;border-radius:20px;padding:3px}
+.estado-res .er-paso{display:inline-flex;align-items:center;gap:6px;background:transparent;border:0;border-radius:16px;padding:5px 11px 5px 9px;font-family:inherit;font-size:0.7rem;font-weight:600;letter-spacing:.04em;color:#7d7762;cursor:pointer;transition:background .2s,color .2s}
+.estado-res .er-paso i{width:9px;height:9px;border-radius:50%;background:#3a3a3a;display:block;transition:all .25s}
+.estado-res .er-paso:hover{background:#1b1b1b;color:#D6BA4B}
+.estado-res .er-paso.hecho{color:#bdb38a}
+.estado-res .er-paso.hecho i{background:var(--c);opacity:.55}
+.estado-res .er-paso.act{background:#1b1b1b;color:#fff;cursor:default}
+.estado-res .er-paso.act i{background:var(--c);opacity:1;box-shadow:0 0 8px 2px var(--c);animation:erlat 2s ease-in-out infinite}
+.estado-res .er-pend{display:inline-flex;align-items:center;gap:6px;background:#1b1b1b;border-radius:16px;padding:5px 11px 5px 9px;font-size:0.7rem;font-weight:700;color:#fff;letter-spacing:.04em}
+.estado-res .er-pend i{width:9px;height:9px;border-radius:50%;background:#ff4d4d;box-shadow:0 0 8px 2px #ff4d4d;display:block;animation:erlat 1.4s ease-in-out infinite}
+@keyframes erlat{50%{filter:brightness(.7)}}
 .semaforo{display:inline-flex;gap:4px;background:#1b1b1b;border:1px solid #333;border-radius:20px;padding:4px 6px}
 .semaforo i{width:9px;height:9px;border-radius:50%;background:#3a3a3a;display:block}
 .semaforo i.r.on{background:#ff4d4d;box-shadow:0 0 7px 2px rgba(255,77,77,.75)}
@@ -5323,12 +5334,7 @@ function renderReservas() {
         <div class="item-detalle">Entrega: ${fmtFechaHora(r.fecha_inicio, r.hora_inicio)} → Devolución: ${fmtFechaHora(r.fecha_fin, r.hora_fin)} · Total: <strong>${formatCOP(r.total)}</strong>${r.abono ? ` · Abono: ${formatCOP(r.abono)} · Saldo: ${formatCOP(r.saldoPendiente != null ? r.saldoPendiente : Math.max(r.total - r.abono, 0))}` : ''}${(r.costoEntrega || r.costoRecibido) ? ` · Entrega/recibido: ${formatCOP((r.costoEntrega||0)+(r.costoRecibido||0))}` : ''}</div>
       </div>
       <div style="display:flex; align-items:center; gap:8px; flex-wrap:wrap">
-        <select onchange="cambiarEstadoReserva('${r.num_reserva}', this.value)" style="background:var(--gris-medio); color:var(--blanco); border:1px solid var(--borde); border-radius:6px; font-size:0.72rem; padding:5px 8px;">
-          <option value="pendiente" ${r.estado==='pendiente'?'selected':''}>Pendiente</option>
-          <option value="confirmada" ${r.estado==='confirmada'?'selected':''}>Confirmada</option>
-          <option value="entregado" ${r.estado==='entregado'?'selected':''}>Entrega realizada</option>
-          <option value="finalizada" ${r.estado==='finalizada'?'selected':''}>Finalizada</option>
-        </select>
+        ${htmlEstadoReserva(r)}
         ${r.estado === 'entregado' && r.celular ? `<a class="btn-secundario" style="text-decoration:none;color:#25D366;border-color:#25D366" target="_blank" href="${waLink(r.celular, `Hola ${r.nombre}, te recordamos que la devolución de tu ${r.vehiculo} (reserva ${r.num_reserva}) está programada para ${fmtFechaHora(r.fecha_fin, r.hora_fin)}. Cualquier novedad avísanos. — Car Help`)}">Recordar por WhatsApp</a>` : ''}
         ${!r.id ? `<button class="btn-primario" style="background:var(--azul-info)" onclick="reintentarGuardarReserva('${r.num_reserva}')">Reintentar guardar en Supabase</button>` : ''}
         <button class="btn-secundario" onclick="abrirModalExtenderRenta('${r.num_reserva}')">Extender</button>
@@ -5440,6 +5446,25 @@ async function enviarContratoFirma() {
   cargarEstadosFirma();
 }
 
+const ESTADOS_RES = [
+  { v: 'confirmada', t: 'Confirmada', c: '#ffc83d' },
+  { v: 'entregado',  t: 'Entrega realizada', c: '#3ddc84' },
+  { v: 'finalizada', t: 'Finalizada', c: '#9fd4ff' },
+];
+// Selector de estado tipo semáforo: la reserva avanza paso a paso; "Pendiente" solo se muestra como estado inicial, no se puede volver a elegir
+function htmlEstadoReserva(r) {
+  const pos = ESTADOS_RES.findIndex(e => e.v === r.estado);
+  return `<div class="estado-res" title="Toca un paso para cambiar el estado de la reserva">` +
+    (r.estado === 'pendiente' ? `<span class="er-pend"><i></i>Pendiente</span>` : '') +
+    ESTADOS_RES.map((e, i) => `<button type="button" class="er-paso${i === pos ? ' act' : (i < pos ? ' hecho' : '')}" style="--c:${e.c}" onclick="elegirEstadoReserva('${r.num_reserva}','${e.v}')"><i></i>${e.t}</button>`).join('') +
+    `</div>`;
+}
+async function elegirEstadoReserva(num, estado) {
+  const r = reservas.find(x => x.num_reserva === num);
+  if (!r || r.estado === estado) return;
+  if (estado === 'finalizada' && !confirm('¿Marcar la reserva ' + num + ' como Finalizada?')) return;
+  await cambiarEstadoReserva(num, estado);
+}
 async function cambiarEstadoReserva(num, estado) {
   const r = reservas.find(x => x.num_reserva === num);
   if (!r) return;
