@@ -1007,7 +1007,8 @@
 
         <div class="campo">
           <label>Vehículo <span class="req">*</span></label>
-          <select id="r_vehiculo" onchange="actualizarTarifaDesdeVehiculo()"></select>
+          <input type="text" id="r_vehiculo_buscar" placeholder="Buscar vehículo por nombre o placa..." autocomplete="off" oninput="filtrarVehiculosSelect()" onkeydown="if(event.key==='Enter'){event.preventDefault();elegirPrimerVehiculoFiltrado();}" style="margin-bottom:6px">
+          <select id="r_vehiculo" onchange="actualizarTarifaDesdeVehiculo(); cerrarListaVehiculos()"></select>
         </div>
 
         <div class="fila-2">
@@ -3782,6 +3783,32 @@ function renderProximas() {
 /* ════════════════════════════════════════════
    VEHICULOS
    ════════════════════════════════════════════ */
+function normBusqueda(t) { return String(t || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^a-z0-9]/g, ''); }
+function cerrarListaVehiculos() { const sel = document.getElementById('r_vehiculo'); if (sel) sel.size = 1; }
+// Filtra el desplegable de vehículos mientras se escribe (nombre o placa)
+function filtrarVehiculosSelect() {
+  renderVehiculosSelect();
+  const q = normBusqueda(document.getElementById('r_vehiculo_buscar').value);
+  const sel = document.getElementById('r_vehiculo');
+  if (!q) { sel.size = 1; return; }
+  let coinc = 0;
+  Array.from(sel.options).forEach(o => {
+    if (!o.value) { o.hidden = true; return; }
+    const ok = normBusqueda(o.textContent).includes(q);
+    o.hidden = !ok; o.disabled = !ok;
+    if (ok) coinc++;
+  });
+  if (coinc === 0) { sel.innerHTML = '<option value="">Sin coincidencias</option>'; sel.size = 1; return; }
+  // Se quitan las que no coinciden para que la lista quede corta y se vea completa
+  Array.from(sel.options).forEach(o => { if (o.hidden) o.remove(); });
+  sel.size = Math.min(coinc + 0, 6) || 1;
+  if (coinc === 1) { sel.selectedIndex = 0; actualizarTarifaDesdeVehiculo(); }
+}
+function elegirPrimerVehiculoFiltrado() {
+  const sel = document.getElementById('r_vehiculo');
+  const op = Array.from(sel.options).find(o => o.value);
+  if (op) { sel.value = op.value; actualizarTarifaDesdeVehiculo(); cerrarListaVehiculos(); }
+}
 function renderVehiculosSelect() {
   const sel = document.getElementById('r_vehiculo');
   const disponibles = vehiculos.filter(v => v.estado === 'disponible');
