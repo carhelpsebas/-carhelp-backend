@@ -1859,21 +1859,27 @@
   <!-- ═══ VISTA: CONTABILIDAD (solo admin) ═══ -->
   <div class="vista" id="vista-contabilidad">
 
+    <div id="ct-mes-nav" style="display:flex;align-items:center;gap:10px;margin-bottom:10px">
+      <button class="btn-secundario" onclick="ctCambiarMesCards(-1)">◀</button>
+      <strong id="ct-mes-label" style="min-width:170px;text-align:center;font-size:1rem"></strong>
+      <button class="btn-secundario" onclick="ctCambiarMesCards(1)">▶</button>
+      <span style="font-size:0.72rem;color:var(--blanco-suave)">Las tarjetas cuentan las rentas de este mes (por la fecha de la renta)</span>
+    </div>
     <div class="stats-grid">
       <div class="stat-card" style="border-color:rgba(76,175,130,0.3)">
-        <div class="stat-label">Ingresos de hoy</div>
+        <div class="stat-label" id="ct-lbl-ing">Ingresos del mes</div>
         <div class="stat-value" id="ct-ingresos-hoy" style="color:var(--verde-ok)">$ 0</div>
         <div class="stat-extra" id="ct-ingresos-count">0 movimientos</div>
       </div>
       <div class="stat-card" style="border-color:rgba(224,82,82,0.3)">
-        <div class="stat-label">Pagos a aliados y gastos de hoy</div>
+        <div class="stat-label" id="ct-lbl-egr">Pagos a aliados y gastos del mes</div>
         <div class="stat-value" id="ct-egresos-hoy" style="color:var(--rojo-alerta)">$ 0</div>
         <div class="stat-extra" id="ct-egresos-count">0 movimientos</div>
       </div>
       <div class="stat-card">
-        <div class="stat-label">Utilidad de las liquidaciones de hoy</div>
+        <div class="stat-label" id="ct-lbl-util">Utilidad del mes</div>
         <div class="stat-value" id="ct-saldo-hoy">$ 0</div>
-        <div class="stat-extra">Cobrado al cliente − pagado al aliado</div>
+        <div class="stat-extra" id="ct-util-extra">Ingresos − pagos − gastos</div>
       </div>
       <div class="stat-card">
         <div class="stat-label">Pendiente liquidar</div>
@@ -6870,28 +6876,34 @@ async function cargarMovimientosContables() {
   renderTablaMovimientos();
 }
 
+let ctMesCards = null;
+function ctCambiarMesCards(d) {
+  const [y, m] = ctMesCards.split('-').map(Number);
+  const f = new Date(y, m - 1 + d, 1);
+  ctMesCards = `${f.getFullYear()}-${String(f.getMonth() + 1).padStart(2, '0')}`;
+  renderResumenHoy();
+}
 function renderResumenHoy() {
-  const hoy = soloFecha(new Date()); // fecha local (no UTC)
-  const movsHoy = movimientosContables.filter(m => m.fecha === hoy || (m.created_at && soloFecha(new Date(m.created_at)) === hoy));
-  const ingresos = movsHoy.filter(m => m.tipo === 'ingreso');
-  const egresos = movsHoy.filter(m => m.tipo === 'egreso');
-  const totalIngresos = ingresos.reduce((s, m) => s + parseFloat(m.valor), 0);
-  const totalEgresos = egresos.reduce((s, m) => s + parseFloat(m.valor), 0);
-
-  document.getElementById('ct-ingresos-hoy').textContent = formatCOP(totalIngresos);
-  document.getElementById('ct-ingresos-count').textContent = ingresos.length + ' movimiento(s)';
-  document.getElementById('ct-egresos-hoy').textContent = formatCOP(totalEgresos);
-  document.getElementById('ct-egresos-count').textContent = egresos.length + ' movimiento(s)';
-
-  renderLibroContable();
-
-  // Utilidad real de lo liquidado hoy: lo cobrado por esas rentas menos lo pagado al aliado/propietario
-  let saldo = 0, hayLiq = false;
-  egresos.filter(m => m.categoria === 'liquidacion').forEach(m => { const i = ctInfoLiquidacion(m); if (i) { saldo += i.util; hayLiq = true; } });
-  if (!hayLiq) saldo = totalIngresos - totalEgresos;
+  if (!ctMesCards) ctMesCards = soloFecha(new Date()).slice(0, 7);
+  const [y, m] = ctMesCards.split('-').map(Number);
+  const nombre = ['enero','febrero','marzo','abril','mayo','junio','julio','agosto','septiembre','octubre','noviembre','diciembre'][m - 1];
+  const mesTxt = nombre + ' ' + y;
+  document.getElementById('ct-mes-label').textContent = mesTxt.charAt(0).toUpperCase() + mesTxt.slice(1);
+  const filas = ctConstruirFilas(f => !!f && f.slice(0, 7) === ctMesCards, true);
+  const T = filas.reduce((t, f) => ({ ing: t.ing + f.ing, pagado: t.pagado + (f.prov ? 0 : f.pago), prov: t.prov + (f.prov ? f.pago : 0), otros: t.otros + f.otros }), { ing: 0, pagado: 0, prov: 0, otros: 0 });
+  const util = T.ing - T.pagado - T.prov - T.otros;
+  document.getElementById('ct-lbl-ing').textContent = 'Ingresos de ' + nombre;
+  document.getElementById('ct-lbl-egr').textContent = 'Pagos a aliados y gastos de ' + nombre;
+  document.getElementById('ct-lbl-util').textContent = 'Utilidad de ' + nombre;
+  document.getElementById('ct-ingresos-hoy').textContent = formatCOP(T.ing);
+  document.getElementById('ct-ingresos-count').textContent = filas.filter(f => f.ing > 0).length + ' ingreso(s) del mes';
+  document.getElementById('ct-egresos-hoy').textContent = formatCOP(T.pagado + T.otros);
+  document.getElementById('ct-egresos-count').textContent = filas.filter(f => f.pago > 0 || f.otros > 0).length + ' pago(s)' + (T.prov ? ' · por liquidar estimado ' + formatCOP(T.prov) : '');
   const saldoEl = document.getElementById('ct-saldo-hoy');
-  saldoEl.textContent = formatCOP(saldo);
-  saldoEl.style.color = saldo >= 0 ? 'var(--verde-ok)' : 'var(--rojo-alerta)';
+  saldoEl.textContent = formatCOP(util);
+  saldoEl.style.color = util >= 0 ? 'var(--verde-ok)' : 'var(--rojo-alerta)';
+  document.getElementById('ct-util-extra').textContent = T.prov ? 'Ya descuenta lo estimado por liquidar' : 'Ingresos − pagos − gastos';
+  renderLibroContable();
 }
 
 /* ── Libro contable (estilo hoja de cálculo) ── */
@@ -7001,17 +7013,11 @@ function ctDetalleMov(m) {
   return h;
 }
 
-// Libro contable por renta: de dónde viene cada ingreso, cuánto se pagó al aliado/propietario y la utilidad
-function renderLibroContable() {
-  if (ctVistaLibro === 'mes') { renderLibroResumenMes(); return; }
-  const cont = document.getElementById('ct-libro');
-  if (!cont) return;
+// Construye las filas del libro (una por renta) a partir de movimientos, liquidaciones y reservas.
+// soloPorFechaRenta=true: una renta cuenta solo si su propia fecha está en el rango (para las tarjetas mensuales).
+function ctConstruirFilas(enRango, soloPorFechaRenta) {
   const num = v => parseFloat(v) || 0;
-  const fm = n => n === 0 ? '<span style="color:var(--blanco-suave)">—</span>' : (n < 0 ? '-' : '') + '$ ' + Math.abs(n).toLocaleString('es-CO');
-  const desde = document.getElementById('ct-filtro-desde').value, hasta = document.getElementById('ct-filtro-hasta').value;
-  const enRango = f => !!f && (!desde || f >= desde) && (!hasta || f <= hasta);
   const nomV = v => v ? `${v.nombre || ''}${v.placa ? ' (' + v.placa + ')' : ''}` : 'Sin vehículo';
-
   // Ingresos agrupados por renta
   const porOrden = {};
   ctTodosMovs.filter(m => m.tipo === 'ingreso' && m.orden_id).forEach(m => {
@@ -7035,7 +7041,7 @@ function renderLibroContable() {
   Object.keys(porOrden).forEach(oid => {
     const r = reservas.find(x => x.id === oid), g = porOrden[oid], liq = liqPorOrden[oid];
     const fecha = (r && r.fecha_inicio) ? r.fecha_inicio : g.fechas.slice().sort()[0];
-    if (!(enRango(fecha) || (liq && enRango(liq.fecha)))) return;
+    if (!(enRango(fecha) || (!soloPorFechaRenta && liq && enRango(liq.fecha)))) return;
     const v = r ? vehiculos.find(x => x.id === r.vehiculo_id) : null;
     let origen = 'Propio', pago = 0, estado = '', prov = false;
     if (v && v.procedencia === 'aliado') {
@@ -7056,6 +7062,21 @@ function renderLibroContable() {
     else if (m.tipo === 'egreso' && m.categoria !== 'liquidacion') filas.push({ fecha: m.fecha, titulo: m.concepto || m.categoria, sub: m.notas || '', origen: v ? nomV(v) : 'Gasto', ing: 0, pago: 0, prov: false, otros: num(m.valor), estado: 'Gasto' });
   });
   filas.sort((a, b) => (b.fecha || '').localeCompare(a.fecha || ''));
+  return filas;
+}
+
+// Libro contable por renta: de dónde viene cada ingreso, cuánto se pagó al aliado/propietario y la utilidad
+function renderLibroContable() {
+  if (ctVistaLibro === 'mes') { renderLibroResumenMes(); return; }
+  const cont = document.getElementById('ct-libro');
+  if (!cont) return;
+  const num = v => parseFloat(v) || 0;
+  const fm = n => n === 0 ? '<span style="color:var(--blanco-suave)">—</span>' : (n < 0 ? '-' : '') + '$ ' + Math.abs(n).toLocaleString('es-CO');
+  const desde = document.getElementById('ct-filtro-desde').value, hasta = document.getElementById('ct-filtro-hasta').value;
+  const enRango = f => !!f && (!desde || f >= desde) && (!hasta || f <= hasta);
+  const nomV = v => v ? `${v.nombre || ''}${v.placa ? ' (' + v.placa + ')' : ''}` : 'Sin vehículo';
+
+  const filas = ctConstruirFilas(enRango, false);
 
   const T = filas.reduce((t, f) => ({ ing: t.ing + f.ing, pagado: t.pagado + (f.prov ? 0 : f.pago), prov: t.prov + (f.prov ? f.pago : 0), otros: t.otros + f.otros }), { ing: 0, pagado: 0, prov: 0, otros: 0 });
   const util = T.ing - T.pagado - T.prov - T.otros;
