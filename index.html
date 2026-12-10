@@ -6843,7 +6843,7 @@ async function cargarMovimientosContables() {
 }
 
 function renderResumenHoy() {
-  const hoy = new Date().toISOString().split('T')[0];
+  const hoy = soloFecha(new Date()); // fecha local (no UTC)
   const movsHoy = movimientosContables.filter(m => m.fecha === hoy);
   const ingresos = movsHoy.filter(m => m.tipo === 'ingreso');
   const egresos = movsHoy.filter(m => m.tipo === 'egreso');
@@ -6854,6 +6854,18 @@ function renderResumenHoy() {
   document.getElementById('ct-ingresos-count').textContent = ingresos.length + ' movimiento(s)';
   document.getElementById('ct-egresos-hoy').textContent = formatCOP(totalEgresos);
   document.getElementById('ct-egresos-count').textContent = egresos.length + ' movimiento(s)';
+
+  // Resumen del rango filtrado (por defecto, el mes): ingresos, egresos y utilidad real
+  const sumaRango = t => movimientosContables.filter(m => m.tipo === t).reduce((a, m) => a + (parseFloat(m.valor) || 0), 0);
+  const ingR = sumaRango('ingreso'), egR = sumaRango('egreso');
+  let box = document.getElementById('ct-resumen-rango');
+  if (!box) {
+    box = document.createElement('div'); box.id = 'ct-resumen-rango';
+    box.style.cssText = 'margin:12px 0;padding:12px 14px;border:1px solid var(--borde);border-radius:10px;font-size:0.85rem;background:var(--gris-oscuro)';
+    const grid = document.querySelector('#vista-contabilidad .stats-grid');
+    if (grid) grid.insertAdjacentElement('afterend', box);
+  }
+  box.innerHTML = `<strong>Rango filtrado:</strong> Ingresos <strong style="color:var(--verde-ok)">${formatCOP(ingR)}</strong> · Egresos <strong style="color:var(--rojo-alerta)">${formatCOP(egR)}</strong> · Utilidad <strong style="color:${ingR - egR >= 0 ? 'var(--verde-ok)' : 'var(--rojo-alerta)'}">${formatCOP(ingR - egR)}</strong>`;
 
   const saldo = totalIngresos - totalEgresos;
   const saldoEl = document.getElementById('ct-saldo-hoy');
@@ -7760,7 +7772,7 @@ async function _guardarDetalleLiquidacionInterno() {
         categoria: 'liquidacion',
         concepto: `Liquidación a ${nombreDest} · ${v.nombre}`,
         valor: montoFinal,
-        fecha: new Date().toISOString().split('T')[0],
+        fecha: soloFecha(new Date()),
         vehiculo_id: v.id,
         orden_id: esAliadoPorRentas ? (rentasSeleccionadas[0]?.id || null) : null,
         notas: `Período ${periodoLabel}`
