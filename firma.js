@@ -6,18 +6,23 @@
 // ============================================================
 import crypto from 'crypto'
 import multer from 'multer'
+import fs from 'fs'
+import { PDFDocument, StandardFonts, rgb } from 'pdf-lib'
 
 const RESEND_API_KEY = process.env.RESEND_API_KEY
 const RESEND_FROM    = process.env.RESEND_FROM || 'Car Help Rent a Car <reservas@carhelp.com.co>'
 const FIRMA_URL      = process.env.FIRMA_URL || 'https://app.carhelp.com.co/firmar.html'
 const BUCKET         = 'firma-evidencias'
+const CORREO_EQUIPO  = process.env.CORREO_EQUIPO || 'reservascarhelp@gmail.com'
+const CONTRATO_PDF   = new URL('./contratos/anexo-v1.pdf', import.meta.url)
+const LOGO_PNG       = new URL('./contratos/logo.png', import.meta.url)
 
 const OTP_MINUTOS      = 10
 const OTP_MAX_INTENTOS = 5
 const OTP_MAX_ENVIOS   = 5
 const OTP_ESPERA_SEG   = 60
 
-const sha256 = (s) => crypto.createHash('sha256').update(s).digest('hex')
+const sha256 = (s) => crypto.createHash('sha256').update(s).digest('hex')   // acepta texto o Buffer
 const ipDe = (req) => String(req.headers['x-forwarded-for'] || req.socket?.remoteAddress || '').split(',')[0].trim()
 const uaDe = (req) => String(req.headers['user-agent'] || '').slice(0, 300)
 const esToken = (t) => typeof t === 'string' && /^[a-f0-9]{48}$/.test(t)
@@ -32,12 +37,12 @@ function vencido(c) {
   return ['pendiente', 'verificado'].includes(c.estado) && new Date(c.expira_en) < new Date()
 }
 
-async function enviarCorreo({ para, asunto, html }) {
+async function enviarCorreo({ para, asunto, html, adjuntos }) {
   if (!RESEND_API_KEY) throw new Error('RESEND_API_KEY no está configurada')
   const r = await fetch('https://api.resend.com/emails', {
     method: 'POST',
     headers: { Authorization: `Bearer ${RESEND_API_KEY}`, 'Content-Type': 'application/json' },
-    body: JSON.stringify({ from: RESEND_FROM, to: [para], subject: asunto, html }),
+    body: JSON.stringify({ from: RESEND_FROM, to: Array.isArray(para) ? para : [para], subject: asunto, html, ...(adjuntos ? { attachments: adjuntos } : {}) }),
   })
   const data = await r.json().catch(() => ({}))
   if (!r.ok) throw new Error(data?.message || `Resend ${r.status}`)
@@ -55,6 +60,72 @@ function plantilla(titulo, cuerpoHtml) {
     <div style="height:1px;background:#E4DBB9;margin:26px 0 12px"></div>
     <p style="font-size:11px;color:#777;margin:0;text-align:center">Car Help S.A.S. · NIT 901.697.903-5 · Pereira, Colombia</p>
   </div></div>`
+}
+
+// ------------------------------------------------------------
+// PDF firmado = contrato original + página de certificado de firma electrónica
+// ------------------------------------------------------------
+const fechaBogota = (d) => new Intl.DateTimeFormat('es-CO', { timeZone: 'America/Bogota', dateStyle: 'long', timeStyle: 'medium' }).format(new Date(d))
+const NOMBRES_EV = { creado: 'Contrato generado', enlace_enviado: 'Enlace de firma enviado al correo', otp_enviado: 'Código de verificación enviado al correo',
+  correo_verificado: 'Correo verificado con código', documentos_subidos: 'Cédula y selfie cargadas', firmado: 'Contrato firmado' }
+
+async function generarPdfFirmado({ original, c, nom, doc, ahora, ip, ua, contratoHash, eventos }) {
+  const pdf = await PDFDocument.load(original)
+  const page = pdf.addPage([595.28, 841.89])
+  const serif = await pdf.embedFont(StandardFonts.TimesRoman)
+  const serifB = await pdf.embedFont(StandardFonts.TimesRomanBold)
+  const mono = await pdf.embedFont(StandardFonts.Courier)
+  const oro = rgb(0.573, 0.482, 0.208), oro2 = rgb(0.788, 0.682, 0.271), negro = rgb(0.114, 0.114, 0.106), gris = rgb(0.4, 0.4, 0.4)
+  const W = 595.28, M = 56
+  try {
+    const logo = await pdf.embedPng(fs.readFileSync(LOGO_PNG))
+    const lw = 110, lh = (logo.height / logo.width) * lw
+    page.drawImage(logo, { x: (W - lw) / 2, y: 841.89 - 40 - lh, width: lw, height: lh })
+  } catch (e) { /* sin logo */ }
+  let y = 841.89 - 150
+  const centro = (t, f, size, color = negro) => { const w = f.widthOfTextAtSize(t, size); page.drawText(t, { x: (W - w) / 2, y, size, font: f, color }); y -= size + 6 }
+  centro('CERTIFICADO DE FIRMA ELECTRÓNICA', serifB, 15, negro)
+  page.drawLine({ start: { x: W / 2 - 60, y: y + 2 }, end: { x: W / 2 + 60, y: y + 2 }, thickness: 1, color: oro2 }); y -= 18
+  const wrap = (txt, f, size, maxW) => {
+    const out = []; let linea = ''
+    for (const w of String(txt).replace(/[^\x20-\x7E\u00A0-\u00FF\u2014\u2013\u00B7]/g, '?').split(' ')) {
+      const t = linea ? linea + ' ' + w : w
+      if (f.widthOfTextAtSize(t, size) > maxW && linea) { out.push(linea); linea = w } else linea = t
+    }
+    if (linea) out.push(linea); return out
+  }
+  const fila = (k, v, opts = {}) => {
+    const f = opts.mono ? mono : serif, size = opts.size || 10
+    page.drawText(k.toUpperCase(), { x: M, y, size: 7.5, font: serifB, color: oro })
+    y -= 12
+    for (const l of wrap(v || '—', f, size, W - 2 * M)) { page.drawText(l, { x: M, y, size, font: f, color: negro }); y -= size + 3 }
+    y -= 5
+  }
+  const r = (c.evidencia && c.evidencia.resumen) || {}
+  fila('Documento', 'Anexo de condiciones generales del contrato de alquiler vehicular — Car Help S.A.S. (NIT 901.697.903-5)')
+  fila('Firmante', `${nom} · Documento ${doc}`)
+  fila('Correo verificado', c.cliente_email)
+  if (r.num_reserva) fila('Reserva', [r.num_reserva, r.vehiculo, r.fechas].filter(Boolean).join(' · '))
+  fila('Fecha y hora de la firma (Colombia)', fechaBogota(ahora))
+  fila('Fecha y hora UTC', ahora.toISOString())
+  fila('Dirección IP', ip || '—', { mono: true })
+  fila('Dispositivo / navegador', ua || '—', { size: 8 })
+  fila('Huella digital SHA-256 del contrato (páginas originales)', contratoHash, { mono: true, size: 8 })
+  const ev = (c.evidencia || {})
+  fila('SHA-256 · cédula (frente)', ev.frente_sha256 || '—', { mono: true, size: 7.5 })
+  fila('SHA-256 · cédula (reverso)', ev.reverso_sha256 || '—', { mono: true, size: 7.5 })
+  fila('SHA-256 · selfie', ev.selfie_sha256 || '—', { mono: true, size: 7.5 })
+  page.drawText('REGISTRO DE EVENTOS', { x: M, y, size: 7.5, font: serifB, color: oro }); y -= 13
+  for (const e of eventos.filter(x => x.evento !== 'otp_incorrecto')) {
+    const t = `${fechaBogota(e.created_at)} — ${NOMBRES_EV[e.evento] || e.evento}`
+    page.drawText(t, { x: M, y, size: 8.5, font: serif, color: negro }); y -= 11.5
+    if (y < 120) break
+  }
+  page.drawText(`${fechaBogota(ahora)} — Contrato firmado`, { x: M, y, size: 8.5, font: serif, color: negro }); y -= 18
+  const nota = 'El firmante declaró haber leído y aceptado este Anexo y autorizó el tratamiento de sus datos personales, incluida su imagen y documento de identidad como evidencia de identidad. La firma se realizó mediante enlace personal, verificación de correo electrónico con código de un solo uso y carga de documento de identidad y fotografía. La evidencia original se conserva cifrada en los servidores de Car Help S.A.S. Firma electrónica simple conforme a la Ley 527 de 1999 y el Decreto 2364 de 2012.'
+  for (const l of wrap(nota, serif, 8, W - 2 * M)) { page.drawText(l, { x: M, y, size: 8, font: serif, color: gris }); y -= 10.5 }
+  pdf.setTitle('Contrato de alquiler vehicular — firmado'); pdf.setAuthor('Car Help S.A.S.')
+  return await pdf.save()
 }
 
 export function registrarFirma(app, { supabase }) {
@@ -106,6 +177,7 @@ export function registrarFirma(app, { supabase }) {
       estado, nombre: c.cliente_nombre || '', correo: enmascarar(c.cliente_email),
       version: c.contrato_version, expira_en: c.expira_en,
       documentos: !!(c.cedula_frente_path && c.cedula_reverso_path && c.selfie_path),
+      firmado_en: c.firmado_en, resumen: (c.evidencia && c.evidencia.resumen) || {},
     })
   }))
 
@@ -173,7 +245,7 @@ export function registrarFirma(app, { supabase }) {
         const { error } = await supabase.storage.from(BUCKET).upload(ruta, f.buffer, { contentType: f.mimetype, upsert: false })
         if (error) throw new Error(error.message)
         campos[col] = ruta
-        campos.evidencia = { ...(c.evidencia || {}), ...(campos.evidencia || {}), [`${nombre}_sha256`]: sha256(f.buffer.toString('binary')) }
+        campos.evidencia = { ...(c.evidencia || {}), ...(campos.evidencia || {}), [`${nombre}_sha256`]: sha256(f.buffer) }
       }
       if (!Object.keys(campos).length) return res.status(400).json({ error: 'No se recibió ninguna foto.' })
       await actualizar(c.id, campos)
@@ -181,6 +253,73 @@ export function registrarFirma(app, { supabase }) {
       const todo = !!((campos.cedula_frente_path || c.cedula_frente_path) && (campos.cedula_reverso_path || c.cedula_reverso_path) && (campos.selfie_path || c.selfie_path))
       res.json({ ok: true, completo: todo })
     }))
+
+  // ---- 6) Ver el contrato (PDF original) ----
+  app.get('/api/firma/:token/contrato', envolver(async (req, res) => {
+    const c = await cargar(req.params.token)
+    if (!c || c.estado === 'cancelado') return res.status(404).json({ error: 'Enlace no válido' })
+    res.setHeader('Content-Type', 'application/pdf')
+    res.setHeader('Content-Disposition', 'inline; filename="Contrato-Car-Help.pdf"')
+    res.send(fs.readFileSync(CONTRATO_PDF))
+  }))
+
+  // ---- 7) Firmar: genera el PDF con el certificado de evidencia ----
+  app.post('/api/firma/:token/firmar', envolver(async (req, res) => {
+    const c = await cargar(req.params.token)
+    if (!c) return res.status(404).json({ error: 'Enlace no válido' })
+    if (c.estado === 'firmado') return res.status(409).json({ error: 'Este contrato ya fue firmado' })
+    if (c.estado !== 'verificado' || vencido(c)) return res.status(403).json({ error: 'Primero verifica tu correo.' })
+    if (!(c.cedula_frente_path && c.cedula_reverso_path && c.selfie_path)) return res.status(400).json({ error: 'Faltan la cédula (frente y reverso) o la selfie.' })
+    const { nombre, documento, acepta, autoriza_datos } = req.body || {}
+    if (!acepta || !autoriza_datos) return res.status(400).json({ error: 'Debes aceptar el contrato y autorizar el tratamiento de tus datos.' })
+    const nom = String(nombre || '').trim().slice(0, 120), doc = String(documento || '').trim().slice(0, 40)
+    if (nom.length < 3 || doc.length < 5) return res.status(400).json({ error: 'Escribe tu nombre completo y tu número de documento.' })
+
+    const ahora = new Date()
+    const ip = ipDe(req), ua = uaDe(req)
+    const original = fs.readFileSync(CONTRATO_PDF)
+    const contratoHash = sha256(original)
+    const { data: evs } = await supabase.from('firma_eventos').select('evento,created_at').eq('contrato_id', c.id).order('created_at', { ascending: true })
+
+    const pdf = await generarPdfFirmado({ original, c, nom, doc, ahora, ip, ua, contratoHash, eventos: evs || [] })
+    const pdfHash = sha256(Buffer.from(pdf))
+    const ruta = `${c.id}/contrato-firmado.pdf`
+    const up = await supabase.storage.from(BUCKET).upload(ruta, Buffer.from(pdf), { contentType: 'application/pdf', upsert: true })
+    if (up.error) throw new Error(up.error.message)
+
+    await actualizar(c.id, {
+      estado: 'firmado', firmado_en: ahora.toISOString(), firma_ip: ip, firma_user_agent: ua,
+      cliente_nombre: nom, cliente_doc: doc, contrato_hash: contratoHash,
+      pdf_firmado_path: ruta, pdf_firmado_hash: pdfHash,
+      autoriza_datos: true, autoriza_datos_en: ahora.toISOString(),
+      evidencia: { ...(c.evidencia || {}), acepta_contrato: true, firmante: { nombre: nom, documento: doc } },
+    })
+    await evento(c.id, 'firmado', req, { contrato_sha256: contratoHash, pdf_sha256: pdfHash })
+
+    // Copia al cliente y al equipo (no bloquea la firma si el correo falla)
+    try {
+      const adj = [{ filename: 'Contrato-Car-Help-firmado.pdf', content: Buffer.from(pdf).toString('base64') }]
+      const html = plantilla('Contrato firmado', `
+        <p style="font-size:14px;line-height:1.6;margin:0 0 12px">Hola ${nom.split(' ')[0]},</p>
+        <p style="font-size:14px;line-height:1.6;margin:0">Recibimos tu firma. Adjuntamos tu copia del contrato con el certificado de firma electrónica. Guárdala para tus registros. ¡Gracias por elegir Car Help!</p>`)
+      await enviarCorreo({ para: c.cliente_email, asunto: 'Tu contrato Car Help firmado', html, adjuntos: adj })
+      const r = (c.evidencia && c.evidencia.resumen) || {}
+      await enviarCorreo({ para: CORREO_EQUIPO, asunto: `Contrato firmado: ${nom}${r.num_reserva ? ' · ' + r.num_reserva : ''}`,
+        html: plantilla('Contrato firmado', `<p style="font-size:14px;line-height:1.6;margin:0">${nom} (${doc}) firmó el contrato${r.num_reserva ? ' de la reserva ' + r.num_reserva : ''}. Va adjunto el PDF con el certificado. La cédula y la selfie están guardadas en el espacio privado.</p>`), adjuntos: adj })
+    } catch (e) { console.error('[firma] correo de copia', e.message) }
+    res.json({ ok: true })
+  }))
+
+  // ---- 8) Descargar el PDF firmado (quien tenga el enlace personal) ----
+  app.get('/api/firma/:token/pdf', envolver(async (req, res) => {
+    const c = await cargar(req.params.token)
+    if (!c || c.estado !== 'firmado' || !c.pdf_firmado_path) return res.status(404).json({ error: 'Aún no hay contrato firmado' })
+    const { data, error } = await supabase.storage.from(BUCKET).download(c.pdf_firmado_path)
+    if (error) throw new Error(error.message)
+    res.setHeader('Content-Type', 'application/pdf')
+    res.setHeader('Content-Disposition', 'attachment; filename="Contrato-Car-Help-firmado.pdf"')
+    res.send(Buffer.from(await data.arrayBuffer()))
+  }))
 
   console.log('✓ Módulo de firma electrónica cargado')
 }

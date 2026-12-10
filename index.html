@@ -2545,6 +2545,28 @@
   </div>
 </div>
 
+<!-- ═══════════════════ MODAL FIRMA ELECTRÓNICA DE CONTRATO ═══════════════════ -->
+<div class="modal-overlay" id="modal-firma">
+  <div class="modal">
+    <div class="modal-header">
+      <div class="modal-titulo">Contrato para firma electrónica <span id="firma-num-reserva" style="color:var(--dorado)"></span></div>
+    </div>
+    <div class="modal-body">
+      <div class="campo"><label>Nombre del cliente</label><input type="text" id="firma_nombre"></div>
+      <div class="fila-2">
+        <div class="campo"><label>Correo del cliente</label><input type="email" id="firma_email" placeholder="cliente@correo.com"></div>
+        <div class="campo"><label>Documento</label><input type="text" id="firma_doc"></div>
+      </div>
+      <div class="info-banner" style="border-color:var(--dorado)">El cliente recibe un enlace por correo, verifica su correo con un código, sube su cédula y una selfie, y firma. Tú ves aquí el estado.</div>
+      <div id="firma-estado" style="margin-top:12px"></div>
+    </div>
+    <div class="modal-footer">
+      <button class="btn-secundario" onclick="cerrarModal('modal-firma')">Cerrar</button>
+      <button class="btn-primario" id="firma-btn-enviar" onclick="enviarContratoFirma()">Enviar contrato a firmar</button>
+    </div>
+  </div>
+</div>
+
 <!-- ═══════════════════ MODAL PICO Y PLACA POR CIUDAD ═══════════════════ -->
 <div class="modal-overlay" id="modal-pico-placa">
   <div class="modal" style="max-width:680px">
@@ -5302,10 +5324,81 @@ function renderReservas() {
         <button class="btn-secundario" onclick="abrirModalTramosVehiculo('${r.num_reserva}')">Vehículos por fecha</button>
         <button class="btn-secundario" onclick="reenviarCorreoReserva('${r.num_reserva}')">Ver / reenviar correo</button>
         <button class="btn-secundario" onclick="abrirModalEditarValores('${r.num_reserva}')">Editar valores</button>
+        <button class="btn-secundario" style="border-color:var(--dorado);color:var(--dorado)" onclick="abrirModalFirma('${r.num_reserva}')">Contrato</button>
         <button class="btn-peligro" onclick="eliminarReserva('${r.num_reserva}')">Eliminar</button>
       </div>
     </div>
   `).join('');
+}
+
+
+/* ════════════════════════════════════════════
+   FIRMA ELECTRÓNICA DE CONTRATOS
+   ════════════════════════════════════════════ */
+const FIRMA_PAGE = 'https://app.carhelp.com.co/firmar.html';
+let firmaReservaActual = null;
+
+async function abrirModalFirma(num) {
+  const r = reservas.find(x => x.num_reserva === num);
+  if (!r) return;
+  if (!r.id) { mostrarToast('Esta reserva no está guardada en Supabase todavía.', 'var(--rojo-alerta)'); return; }
+  firmaReservaActual = r;
+  document.getElementById('firma-num-reserva').textContent = num;
+  document.getElementById('firma_nombre').value = r.nombre || '';
+  document.getElementById('firma_email').value = r.email || '';
+  document.getElementById('firma_doc').value = r.num_doc || '';
+  document.getElementById('firma-estado').innerHTML = '<span style="color:var(--blanco-suave)">Consultando estado…</span>';
+  abrirModal('modal-firma');
+  await refrescarEstadoFirma();
+}
+
+const FIRMA_ETIQUETA = { pendiente: ['Pendiente de firma', 'var(--dorado)'], verificado: ['Cliente verificó su correo (falta firmar)', 'var(--dorado)'], firmado: ['Firmado', 'var(--verde-ok)'], vencido: ['Enlace vencido', 'var(--rojo-alerta)'], cancelado: ['Reemplazado', 'var(--blanco-suave)'] };
+
+async function refrescarEstadoFirma() {
+  const r = firmaReservaActual; if (!r) return;
+  const box = document.getElementById('firma-estado');
+  try {
+    const lista = await sbFetch('rpc/firma_listar', { method: 'POST', body: JSON.stringify({ p_orden_id: r.id }) }) || [];
+    if (!lista.length) { box.innerHTML = '<span style="color:var(--blanco-suave)">Aún no se ha enviado el contrato de esta reserva.</span>'; return; }
+    box.innerHTML = lista.map(f => {
+      const [txt, color] = FIRMA_ETIQUETA[f.estado] || [f.estado, 'var(--blanco)'];
+      const fecha = (d) => d ? new Date(d).toLocaleString('es-CO', { timeZone: 'America/Bogota', dateStyle: 'medium', timeStyle: 'short' }) : '';
+      return `<div style="border:1px solid var(--borde);border-radius:8px;padding:10px 12px;margin-bottom:8px">
+        <div><strong style="color:${color}">${txt}</strong> · ${esc2(f.cliente_email)}</div>
+        <div style="font-size:0.75rem;color:var(--blanco-suave)">Enviado: ${fecha(f.created_at)}${f.firmado_en ? ' · Firmado: ' + fecha(f.firmado_en) : ''}</div>
+        ${f.estado === 'firmado' && f.tiene_pdf ? `<a class="btn-secundario" style="display:inline-block;margin-top:6px;text-decoration:none" target="_blank" href="${MAIL_API}/api/firma/${f.token}/pdf">Descargar contrato firmado</a>` : ''}
+        ${['pendiente','verificado'].includes(f.estado) ? `<button class="btn-secundario" style="margin-top:6px" onclick="copiarEnlaceFirma('${f.token}')">Copiar enlace</button>` : ''}
+      </div>`;
+    }).join('');
+  } catch (e) { box.innerHTML = `<span style="color:var(--rojo-alerta)">No se pudo consultar: ${esc2(e.message)}</span>`; }
+}
+function esc2(s) { return String(s || '').replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c])); }
+
+function copiarEnlaceFirma(token) {
+  const url = `${FIRMA_PAGE}?t=${token}`;
+  (navigator.clipboard ? navigator.clipboard.writeText(url) : Promise.reject()).then(() => mostrarToast('Enlace copiado'), () => prompt('Copia este enlace:', url));
+}
+
+async function enviarContratoFirma() {
+  const r = firmaReservaActual; if (!r) return;
+  const nombre = document.getElementById('firma_nombre').value.trim();
+  const email = document.getElementById('firma_email').value.trim();
+  const doc = document.getElementById('firma_doc').value.trim();
+  if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)) { mostrarToast('Escribe un correo válido del cliente', '#E05252'); return; }
+  const btn = document.getElementById('firma-btn-enviar');
+  btn.disabled = true; btn.textContent = 'Enviando…';
+  try {
+    const resumen = { num_reserva: r.num_reserva, vehiculo: [r.vehiculo, r.placa].filter(Boolean).join(' · '), fechas: `${r.fecha_inicio} al ${r.fecha_fin}` };
+    const nuevo = await sbFetch('rpc/firma_crear', { method: 'POST', body: JSON.stringify({ p_orden_id: r.id, p_nombre: nombre, p_email: email, p_doc: doc, p_resumen: resumen }) });
+    const resp = await fetch(`${MAIL_API}/api/firma/enviar`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ token: nuevo.token }) });
+    const d = await resp.json().catch(() => ({}));
+    if (!resp.ok) throw new Error(d.error || 'No se pudo enviar el correo');
+    mostrarToast('Contrato enviado a ' + email);
+  } catch (e) {
+    mostrarToast('No se pudo enviar: ' + e.message, 'var(--rojo-alerta)');
+  }
+  btn.disabled = false; btn.textContent = 'Enviar contrato a firmar';
+  await refrescarEstadoFirma();
 }
 
 async function cambiarEstadoReserva(num, estado) {
