@@ -1896,7 +1896,7 @@
           <button class="btn-secundario" onclick="ctRangoRapido('mesant')">Mes anterior</button>
           <button class="btn-secundario" onclick="ctRangoRapido('90')">90 días</button>
           <button class="btn-secundario" onclick="ctRangoRapido('todo')">Todo</button>
-          <button class="btn-secundario" id="ct-btn-vista-libro" onclick="ctCambiarVistaLibro()">Ver por mes</button>
+          <button class="btn-secundario" id="ct-btn-vista-libro" onclick="ctCambiarVistaLibro()">Resumen por mes</button>
         </div>
       </div>
       <div class="panel-body">
@@ -6856,6 +6856,10 @@ async function cargarMovimientosContables() {
     if (desde) query += `&fecha=gte.${desde}`;
     if (hasta) query += `&fecha=lte.${hasta}`;
     movimientosContables = await sbSelect('movimientos_contables', query);
+    try {
+      ctTodosMovs = await sbSelect('movimientos_contables', '&order=fecha.desc&limit=3000');
+      ctLiquidaciones = await sbSelect('liquidaciones', '&limit=1000');
+    } catch (e) { console.warn('Libro: no se pudo cargar el detalle completo', e.message); }
   } catch(e) {
     console.error('Error cargando movimientos:', e);
     tbody.innerHTML = `<tr><td colspan="7"><div class="estado-vacio"><div class="icono-grande"></div><p>Error cargando movimientos. Verifica la conexión a Supabase.</p></div></td></tr>`;
@@ -6888,7 +6892,9 @@ function renderResumenHoy() {
 }
 
 /* ── Libro contable (estilo hoja de cálculo) ── */
-let ctVistaLibro = 'dia';
+let ctVistaLibro = 'detalle';
+let ctTodosMovs = [];
+let ctLiquidaciones = [];
 let ctFilasAbiertas = {};
 const CT_CATS_RENTA = ['renta', 'extension_renta', 'ajuste_cambio_vehiculo', 'cobro_cambio_vehiculo'];
 
@@ -6909,13 +6915,13 @@ function ctRangoRapido(modo) {
   cargarMovimientosContables();
 }
 function ctCambiarVistaLibro() {
-  ctVistaLibro = ctVistaLibro === 'dia' ? 'mes' : 'dia';
-  document.getElementById('ct-btn-vista-libro').textContent = ctVistaLibro === 'dia' ? 'Ver por mes' : 'Ver por día';
+  ctVistaLibro = ctVistaLibro === 'detalle' ? 'mes' : 'detalle';
+  document.getElementById('ct-btn-vista-libro').textContent = ctVistaLibro === 'detalle' ? 'Resumen por mes' : 'Detalle por renta';
   renderLibroContable();
 }
 function ctToggleFila(k) { ctFilasAbiertas[k] = !ctFilasAbiertas[k]; renderLibroContable(); }
 
-function renderLibroContable() {
+function renderLibroResumenMes() {
   const cont = document.getElementById('ct-libro');
   if (!cont) return;
   const fm = n => n === 0 ? '<span style="color:var(--blanco-suave)">—</span>' : (n < 0 ? '-' : '') + '$ ' + Math.abs(n).toLocaleString('es-CO');
@@ -6965,6 +6971,95 @@ function renderLibroContable() {
   cont.innerHTML = `<table style="width:100%;border-collapse:collapse;font-size:0.8rem;min-width:820px"><thead><tr>
     <th style="text-align:left;padding:8px 10px;background:var(--gris-medio)">${ctVistaLibro === 'mes' ? 'Mes' : 'Fecha'}</th>
     <th ${th}>Rentas</th><th ${th}>Otros ingresos</th><th ${th}>Total ingresos</th><th ${th}>Liquidaciones</th><th ${th}>Otros egresos</th><th ${th}>Total egresos</th><th ${th}>Utilidad</th><th ${th}>Acumulado</th></tr></thead><tbody>${tot}${cuerpo}</tbody></table>`;
+}
+
+// Libro contable por renta: de dónde viene cada ingreso, cuánto se pagó al aliado/propietario y la utilidad
+function renderLibroContable() {
+  if (ctVistaLibro === 'mes') { renderLibroResumenMes(); return; }
+  const cont = document.getElementById('ct-libro');
+  if (!cont) return;
+  const num = v => parseFloat(v) || 0;
+  const fm = n => n === 0 ? '<span style="color:var(--blanco-suave)">—</span>' : (n < 0 ? '-' : '') + '$ ' + Math.abs(n).toLocaleString('es-CO');
+  const desde = document.getElementById('ct-filtro-desde').value, hasta = document.getElementById('ct-filtro-hasta').value;
+  const enRango = f => !!f && (!desde || f >= desde) && (!hasta || f <= hasta);
+  const nomV = v => v ? `${v.nombre || ''}${v.placa ? ' (' + v.placa + ')' : ''}` : 'Sin vehículo';
+
+  // Ingresos agrupados por renta
+  const porOrden = {};
+  ctTodosMovs.filter(m => m.tipo === 'ingreso' && m.orden_id).forEach(m => {
+    const g = porOrden[m.orden_id] || (porOrden[m.orden_id] = { ing: 0, fechas: [] });
+    g.ing += num(m.valor); g.fechas.push(m.fecha);
+  });
+  // Liquidaciones asignadas a cada renta (si cubre varias rentas, se reparte por días)
+  const liqPorOrden = {}, movLiqVinculados = new Set();
+  ctLiquidaciones.forEach(l => {
+    const ids = l.ordenes_incluidas || [];
+    if (!ids.length) return;
+    const pesos = ids.map(id => { const r = reservas.find(x => x.id === id); return r ? (r.periodos || 1) : 1; });
+    const tot = pesos.reduce((a, b) => a + b, 0) || 1;
+    const mv = ctTodosMovs.find(m => m.id === l.movimiento_id);
+    const veh = vehiculos.find(x => x.id === l.vehiculo_id);
+    ids.forEach((id, i) => { liqPorOrden[id] = { monto: num(l.monto_final ?? l.monto_liquidado) * pesos[i] / tot, fecha: mv ? mv.fecha : (l.created_at || '').slice(0, 10), receptor: veh ? (l.tipo === 'propietario' ? veh.propietarioNombre : veh.aliadoNombre) : '' }; });
+    if (l.movimiento_id) movLiqVinculados.add(l.movimiento_id);
+  });
+
+  const filas = [];
+  Object.keys(porOrden).forEach(oid => {
+    const r = reservas.find(x => x.id === oid), g = porOrden[oid], liq = liqPorOrden[oid];
+    const fecha = (r && r.fecha_inicio) ? r.fecha_inicio : g.fechas.slice().sort()[0];
+    if (!(enRango(fecha) || (liq && enRango(liq.fecha)))) return;
+    const v = r ? vehiculos.find(x => x.id === r.vehiculo_id) : null;
+    let origen = 'Propio', pago = 0, estado = '', prov = false;
+    if (v && v.procedencia === 'aliado') {
+      origen = 'Aliado: ' + (v.aliadoNombre || '—');
+      if (liq) { pago = liq.monto; estado = `Liquidado a ${liq.receptor || 'el aliado'} el ${fmtFecha(liq.fecha)}`; }
+      else if (r && r.estado === 'finalizada') { pago = (r.periodos || 0) * (v.aliadoTarifaDia || 0); prov = true; estado = 'Por liquidar (estimado)'; }
+      else estado = 'Renta en curso';
+    } else if (v && v.procedencia === 'propietario') {
+      origen = 'Propietario: ' + (v.propietarioNombre || '—'); estado = 'Se liquida por ciclo mensual al propietario';
+    } else estado = 'Vehículo propio: todo es utilidad';
+    filas.push({ fecha, titulo: r ? `Renta ${r.num_reserva} · ${r.nombre || 'Cliente'}` : 'Renta', sub: r ? `${nomV(v)} · ${r.periodos || '?'} día(s) · ${fmtFecha(r.fecha_inicio)} → ${fmtFecha(r.fecha_fin)}` : '', origen, ing: g.ing, pago, prov, otros: 0, estado });
+  });
+  // Ingresos sin renta (tours, seguridad, manuales) y egresos que no son liquidaciones de una renta
+  ctTodosMovs.filter(m => enRango(m.fecha)).forEach(m => {
+    const v = vehiculos.find(x => x.id === m.vehiculo_id);
+    if (m.tipo === 'ingreso' && !m.orden_id) filas.push({ fecha: m.fecha, titulo: m.concepto || m.categoria, sub: m.notas || '', origen: m.categoria || '', ing: num(m.valor), pago: 0, prov: false, otros: 0, estado: 'Ingreso directo' });
+    else if (m.tipo === 'egreso' && m.categoria === 'liquidacion' && !movLiqVinculados.has(m.id)) filas.push({ fecha: m.fecha, titulo: m.concepto || 'Liquidación', sub: m.notas || '', origen: v ? nomV(v) : '', ing: 0, pago: num(m.valor), prov: false, otros: 0, estado: 'Liquidación pagada (período)' });
+    else if (m.tipo === 'egreso' && m.categoria !== 'liquidacion') filas.push({ fecha: m.fecha, titulo: m.concepto || m.categoria, sub: m.notas || '', origen: v ? nomV(v) : 'Gasto', ing: 0, pago: 0, prov: false, otros: num(m.valor), estado: 'Gasto' });
+  });
+  filas.sort((a, b) => (b.fecha || '').localeCompare(a.fecha || ''));
+
+  const T = filas.reduce((t, f) => ({ ing: t.ing + f.ing, pagado: t.pagado + (f.prov ? 0 : f.pago), prov: t.prov + (f.prov ? f.pago : 0), otros: t.otros + f.otros }), { ing: 0, pagado: 0, prov: 0, otros: 0 });
+  const util = T.ing - T.pagado - T.prov - T.otros;
+  const card = (t, v, c, extra) => `<div style="border:1px solid var(--borde);border-radius:10px;padding:10px"><div style="font-size:0.68rem;color:var(--blanco-suave)">${t}</div><div style="font-weight:800;color:${c};font-size:1.05rem">${formatCOP(v)}</div>${extra ? `<div style="font-size:0.66rem;color:var(--blanco-suave)">${extra}</div>` : ''}</div>`;
+  const resumen = document.getElementById('ct-libro-resumen');
+  if (resumen) resumen.innerHTML = `<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px;margin-bottom:12px">
+    ${card('INGRESOS POR RENTAS Y OTROS', T.ing, 'var(--verde-ok)')}
+    ${card('PAGADO A ALIADOS / PROPIETARIOS', T.pagado, 'var(--rojo-alerta)')}
+    ${card('POR LIQUIDAR (ESTIMADO)', T.prov, 'var(--dorado-suave)', 'Rentas de aliados sin liquidar')}
+    ${card('OTROS EGRESOS', T.otros, 'var(--rojo-alerta)')}
+    ${card('UTILIDAD NETA CAR HELP', util, util >= 0 ? 'var(--verde-ok)' : 'var(--rojo-alerta)', 'Ingresos − pagado − por liquidar − gastos')}
+  </div>`;
+  if (!filas.length) { cont.innerHTML = '<div class="estado-vacio"><p>No hay movimientos en el rango seleccionado.</p></div>'; return; }
+
+  const td = 'style="text-align:right;padding:8px 10px;white-space:nowrap;font-variant-numeric:tabular-nums;border-top:1px solid var(--borde);vertical-align:top"';
+  const th = 'style="text-align:right;padding:8px 10px;white-space:nowrap;background:var(--gris-medio)"';
+  const cuerpo = filas.map((f, i) => {
+    const u = f.ing - f.pago - f.otros;
+    return `<tr style="background:${i % 2 ? 'rgba(255,255,255,0.02)' : 'transparent'}">
+      <td style="padding:8px 10px;border-top:1px solid var(--borde);white-space:nowrap;vertical-align:top">${fmtFecha(f.fecha)}</td>
+      <td style="padding:8px 10px;border-top:1px solid var(--borde);min-width:230px"><strong>${f.titulo}</strong>${f.sub ? `<div style="font-size:0.72rem;color:var(--blanco-suave)">${f.sub}</div>` : ''}</td>
+      <td style="padding:8px 10px;border-top:1px solid var(--borde);font-size:0.76rem;vertical-align:top">${f.origen}</td>
+      <td ${td}><span style="color:var(--verde-ok)">${fm(f.ing)}</span></td>
+      <td ${td}><span style="color:${f.prov ? 'var(--dorado-suave)' : 'var(--rojo-alerta)'}">${fm(f.pago)}</span></td>
+      <td ${td}><span style="color:var(--rojo-alerta)">${fm(f.otros)}</span></td>
+      <td ${td}><strong style="color:${u >= 0 ? 'var(--verde-ok)' : 'var(--rojo-alerta)'}">${fm(u)}</strong>${f.prov ? '<div style="font-size:0.64rem;color:var(--dorado-suave)">provisional</div>' : ''}</td>
+      <td style="padding:8px 10px;border-top:1px solid var(--borde);font-size:0.72rem;color:var(--blanco-suave);min-width:170px;vertical-align:top">${f.estado}</td></tr>`;
+  }).join('');
+  const tot = `<tr style="font-weight:800;background:var(--gris-medio)"><td colspan="3" style="padding:9px 10px">TOTAL</td><td ${td}>${fm(T.ing)}</td><td ${td}>${fm(T.pagado + T.prov)}</td><td ${td}>${fm(T.otros)}</td><td ${td}>${fm(util)}</td><td></td></tr>`;
+  cont.innerHTML = `<table style="width:100%;border-collapse:collapse;font-size:0.8rem;min-width:900px"><thead><tr>
+    <th style="text-align:left;padding:8px 10px;background:var(--gris-medio)">Fecha</th><th style="text-align:left;padding:8px 10px;background:var(--gris-medio)">Detalle</th><th style="text-align:left;padding:8px 10px;background:var(--gris-medio)">Origen del vehículo</th>
+    <th ${th}>Ingreso</th><th ${th}>Pago a aliado / propietario</th><th ${th}>Otros egresos</th><th ${th}>Utilidad</th><th style="text-align:left;padding:8px 10px;background:var(--gris-medio)">Estado</th></tr></thead><tbody>${cuerpo}${tot}</tbody></table>`;
 }
 
 function renderTablaMovimientos() {
