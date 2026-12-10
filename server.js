@@ -349,6 +349,16 @@ app.get('/api/dashboard', requireAuth, async (req, res) => {
 })
 
 // ============================================================
+// FIRMA ELECTRÓNICA DE CONTRATOS (módulo aislado: si falla, no afecta al resto)
+// ============================================================
+try {
+  const { registrarFirma } = await import('./firma.js')
+  registrarFirma(app, { supabase })
+} catch (err) {
+  console.error('[firma] módulo no cargado:', err.message)
+}
+
+// ============================================================
 // INICIO DEL SERVIDOR
 // ============================================================
 const PORT = process.env.PORT || 3001
