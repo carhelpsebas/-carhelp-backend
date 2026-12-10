@@ -7635,6 +7635,12 @@ async function guardarDetalleLiquidacion() {
   const textoOriginal = btn ? btn.textContent : '';
   if (btn) { btn.disabled = true; btn.textContent = 'Guardando…'; }
   try {
+    // Si hay un comprobante elegido pero no se pulsó "Agregar", se agrega solo para que no se pierda
+    if (typeof dlComprobanteArchivo !== 'undefined' && dlComprobanteArchivo) {
+      const antes = liqComprobantesTrabajo.length;
+      await agregarComprobantePago();
+      if (liqComprobantesTrabajo.length === antes) return; // falló la subida: no guardar sin el comprobante
+    }
     await _guardarDetalleLiquidacionInterno();
   } finally {
     _guardandoLiquidacion = false;
