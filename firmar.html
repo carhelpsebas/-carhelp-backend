@@ -56,7 +56,7 @@ a{color:#927B35}
 const API = 'https://carhelp-backend-production.up.railway.app';
 const T = new URLSearchParams(location.search).get('t') || '';
 const card = document.getElementById('card');
-let info = null, fotos = {frente:null, reverso:null, selfie:null};
+let info = null, fotos = {frente:null, reverso:null, licencia_frente:null, licencia_reverso:null, selfie:null};
 
 const $ = (id) => document.getElementById(id);
 const esc = (s) => String(s||'').replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
@@ -128,8 +128,8 @@ async function verificar(){
 /* PASO 3 — cédula y selfie */
 function paso3(){
   pasos(3);
-  const campos=[['frente','Cédula — frente','Foto clara, sin reflejos'],['reverso','Cédula — reverso','Foto clara, sin reflejos'],['selfie','Selfie','Tu rostro de frente, buena luz']];
-  card.innerHTML = `<h2>Tu identidad</h2><p class="lead">Sube las fotos de tu documento y una selfie. Se guardan como evidencia de este contrato.</p>`+
+  const campos=[['frente','Cédula — frente','Foto clara, sin reflejos'],['reverso','Cédula — reverso','Foto clara, sin reflejos'],['licencia_frente','Licencia de conducción — frente','Debe estar vigente, foto clara'],['licencia_reverso','Licencia de conducción — reverso','Foto clara, sin reflejos'],['selfie','Selfie','Tu rostro de frente, buena luz']];
+  card.innerHTML = `<h2>Tu identidad</h2><p class="lead">Sube las fotos de tu cédula, tu licencia de conducción y una selfie. Se guardan como evidencia de este contrato.</p>`+
   campos.map(([k,t,s])=>`<div class="foto" id="f_${k}"><b>${t}</b><small>${s}</small><img id="i_${k}" alt=""><input type="file" accept="image/*" ${k==='selfie'?'capture="user"':''} data-k="${k}"></div>`).join('')+
   `<button class="btn" id="b3" disabled>Continuar</button><div class="msg" id="msg" style="display:none"></div>`;
   document.querySelectorAll('.foto input').forEach(i=>i.onchange=onFoto);
@@ -150,12 +150,12 @@ async function onFoto(e){
     const {blob,url}=await reducir(f); fotos[k]=blob;
     const im=$('i_'+k); im.src=url; im.style.display='block'; $('f_'+k).classList.add('ok'); msg('');
   }catch(err){ msg(err.message,true) }
-  $('b3').disabled = !(fotos.frente&&fotos.reverso&&fotos.selfie);
+  $('b3').disabled = !Object.values(fotos).every(Boolean);
 }
 async function subirFotos(){
   const b=$('b3'); ocupado(b,'Subiendo…');
   const fd=new FormData();
-  fd.append('frente',fotos.frente,'frente.jpg'); fd.append('reverso',fotos.reverso,'reverso.jpg'); fd.append('selfie',fotos.selfie,'selfie.jpg');
+  for (const k in fotos) fd.append(k, fotos[k], k+'.jpg');
   try{ await api('/documentos',{method:'POST',body:fd}); paso4(); }
   catch(e){ libre(b); msg(e.message,true); }
 }

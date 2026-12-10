@@ -22,6 +22,7 @@ const OTP_MAX_INTENTOS = 5
 const OTP_MAX_ENVIOS   = 5
 const OTP_ESPERA_SEG   = 60
 
+const DOCS = ['cedula_frente_path', 'cedula_reverso_path', 'selfie_path', 'licencia_frente_path', 'licencia_reverso_path']
 const sha256 = (s) => crypto.createHash('sha256').update(s).digest('hex')   // acepta texto o Buffer
 const ipDe = (req) => String(req.headers['x-forwarded-for'] || req.socket?.remoteAddress || '').split(',')[0].trim()
 const uaDe = (req) => String(req.headers['user-agent'] || '').slice(0, 300)
@@ -67,7 +68,7 @@ function plantilla(titulo, cuerpoHtml) {
 // ------------------------------------------------------------
 const fechaBogota = (d) => new Intl.DateTimeFormat('es-CO', { timeZone: 'America/Bogota', dateStyle: 'long', timeStyle: 'medium' }).format(new Date(d))
 const NOMBRES_EV = { creado: 'Contrato generado', enlace_enviado: 'Enlace de firma enviado al correo', otp_enviado: 'Código de verificación enviado al correo',
-  correo_verificado: 'Correo verificado con código', guardado_en_drive: 'Copia guardada en Google Drive', documentos_subidos: 'Cédula y selfie cargadas', firmado: 'Contrato firmado' }
+  correo_verificado: 'Correo verificado con código', guardado_en_drive: 'Copia guardada en Google Drive', documentos_subidos: 'Cédula, licencia de conducción y selfie cargadas', firmado: 'Contrato firmado' }
 
 async function generarPdfFirmado({ original, c, nom, doc, ahora, ip, ua, contratoHash, eventos }) {
   const pdf = await PDFDocument.load(original)
@@ -114,6 +115,8 @@ async function generarPdfFirmado({ original, c, nom, doc, ahora, ip, ua, contrat
   const ev = (c.evidencia || {})
   fila('SHA-256 · cédula (frente)', ev.frente_sha256 || '—', { mono: true, size: 7.5 })
   fila('SHA-256 · cédula (reverso)', ev.reverso_sha256 || '—', { mono: true, size: 7.5 })
+  fila('SHA-256 · licencia de conducción (frente)', ev.licencia_frente_sha256 || '—', { mono: true, size: 7.5 })
+  fila('SHA-256 · licencia de conducción (reverso)', ev.licencia_reverso_sha256 || '—', { mono: true, size: 7.5 })
   fila('SHA-256 · selfie', ev.selfie_sha256 || '—', { mono: true, size: 7.5 })
   page.drawText('REGISTRO DE EVENTOS', { x: M, y, size: 7.5, font: serifB, color: oro }); y -= 13
   for (const e of eventos.filter(x => x.evento !== 'otp_incorrecto')) {
@@ -122,14 +125,14 @@ async function generarPdfFirmado({ original, c, nom, doc, ahora, ip, ua, contrat
     if (y < 120) break
   }
   page.drawText(`${fechaBogota(ahora)} — Contrato firmado`, { x: M, y, size: 8.5, font: serif, color: negro }); y -= 18
-  const nota = 'El firmante declaró haber leído y aceptado este Anexo y autorizó el tratamiento de sus datos personales, incluida su imagen y documento de identidad como evidencia de identidad. La firma se realizó mediante enlace personal, verificación de correo electrónico con código de un solo uso y carga de documento de identidad y fotografía. La evidencia original se conserva cifrada en los servidores de Car Help S.A.S. Firma electrónica simple conforme a la Ley 527 de 1999 y el Decreto 2364 de 2012.'
+  const nota = 'El firmante declaró haber leído y aceptado este Anexo y autorizó el tratamiento de sus datos personales, incluida su imagen, documento de identidad y licencia de conducción como evidencia de identidad. La firma se realizó mediante enlace personal, verificación de correo electrónico con código de un solo uso y carga de documento de identidad, licencia de conducción y fotografía. La evidencia original se conserva cifrada en los servidores de Car Help S.A.S. Firma electrónica simple conforme a la Ley 527 de 1999 y el Decreto 2364 de 2012.'
   for (const l of wrap(nota, serif, 8, W - 2 * M)) { page.drawText(l, { x: M, y, size: 8, font: serif, color: gris }); y -= 10.5 }
   pdf.setTitle('Contrato de alquiler vehicular — firmado'); pdf.setAuthor('Car Help S.A.S.')
   return await pdf.save()
 }
 
 export function registrarFirma(app, { supabase }) {
-  const upload = multer({ storage: multer.memoryStorage(), limits: { fileSize: 8 * 1024 * 1024, files: 3 } })
+  const upload = multer({ storage: multer.memoryStorage(), limits: { fileSize: 8 * 1024 * 1024, files: 5 } })
 
   async function cargar(token) {
     if (!esToken(token)) return null
@@ -158,7 +161,7 @@ export function registrarFirma(app, { supabase }) {
     if (!url || !secreto) return
     const r = (c.evidencia && c.evidencia.resumen) || {}
     const archivos = [{ nombre: 'Contrato-firmado.pdf', mime: 'application/pdf', base64: Buffer.from(pdf).toString('base64') }]
-    for (const [col, nombre] of [['cedula_frente_path', 'Cedula-frente'], ['cedula_reverso_path', 'Cedula-reverso'], ['selfie_path', 'Selfie']]) {
+    for (const [col, nombre] of [['cedula_frente_path', 'Cedula-frente'], ['cedula_reverso_path', 'Cedula-reverso'], ['licencia_frente_path', 'Licencia-frente'], ['licencia_reverso_path', 'Licencia-reverso'], ['selfie_path', 'Selfie']]) {
       if (!c[col]) continue
       const { data, error } = await supabase.storage.from(BUCKET).download(c[col])
       if (error) throw new Error(`no pude leer ${nombre}: ${error.message}`)
@@ -209,7 +212,7 @@ export function registrarFirma(app, { supabase }) {
     res.json({
       estado, nombre: c.cliente_nombre || '', correo: enmascarar(c.cliente_email),
       version: c.contrato_version, expira_en: c.expira_en,
-      documentos: !!(c.cedula_frente_path && c.cedula_reverso_path && c.selfie_path),
+      documentos: DOCS.every(col => c[col]),
       firmado_en: c.firmado_en, resumen: (c.evidencia && c.evidencia.resumen) || {},
     })
   }))
@@ -263,13 +266,13 @@ export function registrarFirma(app, { supabase }) {
 
   // ---- 5) Subir cédula (frente y reverso) y selfie ----
   app.post('/api/firma/:token/documentos',
-    upload.fields([{ name: 'frente', maxCount: 1 }, { name: 'reverso', maxCount: 1 }, { name: 'selfie', maxCount: 1 }]),
+    upload.fields([{ name: 'frente', maxCount: 1 }, { name: 'reverso', maxCount: 1 }, { name: 'selfie', maxCount: 1 }, { name: 'licencia_frente', maxCount: 1 }, { name: 'licencia_reverso', maxCount: 1 }]),
     envolver(async (req, res) => {
       const c = await cargar(req.params.token)
       if (!c) return res.status(404).json({ error: 'Enlace no válido' })
       if (c.estado !== 'verificado' || vencido(c)) return res.status(403).json({ error: 'Primero verifica tu correo.' })
       const campos = {}
-      for (const [nombre, col] of [['frente', 'cedula_frente_path'], ['reverso', 'cedula_reverso_path'], ['selfie', 'selfie_path']]) {
+      for (const [nombre, col] of [['frente', 'cedula_frente_path'], ['reverso', 'cedula_reverso_path'], ['selfie', 'selfie_path'], ['licencia_frente', 'licencia_frente_path'], ['licencia_reverso', 'licencia_reverso_path']]) {
         const f = req.files?.[nombre]?.[0]
         if (!f) continue
         if (!/^image\/(jpeg|png|webp|heic|heif)$/i.test(f.mimetype)) return res.status(400).json({ error: 'Solo se aceptan fotos (JPG, PNG, WEBP o HEIC).' })
@@ -283,7 +286,7 @@ export function registrarFirma(app, { supabase }) {
       if (!Object.keys(campos).length) return res.status(400).json({ error: 'No se recibió ninguna foto.' })
       await actualizar(c.id, campos)
       await evento(c.id, 'documentos_subidos', req, { campos: Object.keys(campos).filter(k => k !== 'evidencia') })
-      const todo = !!((campos.cedula_frente_path || c.cedula_frente_path) && (campos.cedula_reverso_path || c.cedula_reverso_path) && (campos.selfie_path || c.selfie_path))
+      const todo = DOCS.every(col => campos[col] || c[col])
       res.json({ ok: true, completo: todo })
     }))
 
@@ -302,7 +305,7 @@ export function registrarFirma(app, { supabase }) {
     if (!c) return res.status(404).json({ error: 'Enlace no válido' })
     if (c.estado === 'firmado') return res.status(409).json({ error: 'Este contrato ya fue firmado' })
     if (c.estado !== 'verificado' || vencido(c)) return res.status(403).json({ error: 'Primero verifica tu correo.' })
-    if (!(c.cedula_frente_path && c.cedula_reverso_path && c.selfie_path)) return res.status(400).json({ error: 'Faltan la cédula (frente y reverso) o la selfie.' })
+    if (!DOCS.every(col => c[col])) return res.status(400).json({ error: 'Faltan documentos: cédula (frente y reverso), licencia de conducción (frente y reverso) y selfie.' })
     const { nombre, documento, acepta, autoriza_datos } = req.body || {}
     if (!acepta || !autoriza_datos) return res.status(400).json({ error: 'Debes aceptar el contrato y autorizar el tratamiento de tus datos.' })
     const nom = String(nombre || '').trim().slice(0, 120), doc = String(documento || '').trim().slice(0, 40)
@@ -340,7 +343,7 @@ export function registrarFirma(app, { supabase }) {
       await enviarCorreo({ para: c.cliente_email, asunto: 'Tu contrato Car Help firmado', html, adjuntos: adj })
       const r = (c.evidencia && c.evidencia.resumen) || {}
       await enviarCorreo({ para: CORREO_EQUIPO, asunto: `Contrato firmado: ${nom}${r.num_reserva ? ' · ' + r.num_reserva : ''}`,
-        html: plantilla('Contrato firmado', `<p style="font-size:14px;line-height:1.6;margin:0">${nom} (${doc}) firmó el contrato${r.num_reserva ? ' de la reserva ' + r.num_reserva : ''}. Va adjunto el PDF con el certificado. La cédula y la selfie están guardadas en el espacio privado.</p>`), adjuntos: adj })
+        html: plantilla('Contrato firmado', `<p style="font-size:14px;line-height:1.6;margin:0">${nom} (${doc}) firmó el contrato${r.num_reserva ? ' de la reserva ' + r.num_reserva : ''}. Va adjunto el PDF con el certificado. La cédula, la licencia de conducción y la selfie están guardadas en el espacio privado.</p>`), adjuntos: adj })
     } catch (e) { console.error('[firma] correo de copia', e.message) }
 
     // Copia ordenada en Google Drive (año / mes / día / cliente)
