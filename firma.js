@@ -119,6 +119,8 @@ async function generarPdfFirmado({ original, c, nom, doc, ahora, ip, ua, contrat
   fila('Fecha y hora de la firma (Colombia)', fechaBogota(ahora))
   fila('Fecha y hora UTC', ahora.toISOString())
   fila('Dirección IP', ip || '—', { mono: true })
+  const ub = c.evidencia && c.evidencia.ubicacion
+  if (ub) fila('Ubicación del dispositivo al firmar (GPS del navegador)', `Lat ${ub.lat}, Lng ${ub.lng} · precisión aprox. ${ub.precision_m} m · maps.google.com/?q=${ub.lat},${ub.lng}`, { size: 9 })
   fila('Dispositivo / navegador', ua || '—', { size: 8 })
   fila('Huella digital SHA-256 del contrato (páginas originales)', contratoHash, { mono: true, size: 8 })
   const ev = (c.evidencia || {})
@@ -147,7 +149,7 @@ async function generarPdfFirmado({ original, c, nom, doc, ahora, ip, ua, contrat
     if (y < 120) break
   }
   page.drawText(`${fechaBogota(ahora)} — Contrato firmado`, { x: M, y, size: 8.5, font: serif, color: negro }); y -= 18
-  const nota = 'El firmante declaró haber leído y aceptado este Anexo y autorizó el tratamiento de sus datos personales, incluida su imagen, documento de identidad y licencia de conducción como evidencia de identidad. La firma se realizó mediante enlace personal, verificación de correo electrónico con código de un solo uso, carga de documento de identidad, licencia de conducción y fotografía, y trazo de la firma del firmante en pantalla. La evidencia original se conserva cifrada en los servidores de Car Help S.A.S. Firma electrónica simple conforme a la Ley 527 de 1999 y el Decreto 2364 de 2012.'
+  const nota = 'El firmante declaró haber leído y aceptado este Anexo y autorizó el tratamiento de sus datos personales, incluida su imagen, documento de identidad y licencia de conducción como evidencia de identidad. La firma se realizó mediante enlace personal, verificación de correo electrónico con código de un solo uso, carga de documento de identidad, licencia de conducción y fotografía, y trazo de la firma del firmante en pantalla y registro de la ubicación del dispositivo con su autorización. La evidencia original se conserva cifrada en los servidores de Car Help S.A.S. Firma electrónica simple conforme a la Ley 527 de 1999 y el Decreto 2364 de 2012.'
   for (const l of wrap(nota, serif, 8, W - 2 * M)) { page.drawText(l, { x: M, y, size: 8, font: serif, color: gris }); y -= 10.5 }
   pdf.setTitle('Contrato de alquiler vehicular — firmado'); pdf.setAuthor('Car Help S.A.S.')
   return await pdf.save()
@@ -197,6 +199,7 @@ export function registrarFirma(app, { supabase }) {
       (c.evidencia && c.evidencia.licencia) ? `Licencia: N.º ${c.evidencia.licencia.numero} · Categoría ${c.evidencia.licencia.categoria} · Vence ${c.evidencia.licencia.vencimiento}` : null,
       r.num_reserva ? `Reserva: ${r.num_reserva}` : null, r.vehiculo ? `Vehículo: ${r.vehiculo}` : null, r.fechas ? `Fechas: ${r.fechas}` : null,
       `Firmado: ${fechaBogota(ahora)} (hora Colombia)`, `IP: ${ip}`,
+      (c.evidencia && c.evidencia.ubicacion) ? `Ubicación al firmar: ${c.evidencia.ubicacion.lat}, ${c.evidencia.ubicacion.lng} (±${c.evidencia.ubicacion.precision_m} m) https://maps.google.com/?q=${c.evidencia.ubicacion.lat},${c.evidencia.ubicacion.lng}` : null,
       `SHA-256 contrato original: ${contratoHash}`, `SHA-256 PDF firmado: ${pdfHash}`, `ID interno: ${c.id}`,
     ].filter(Boolean).join('\n')
     const resp = await fetch(url, {
@@ -330,7 +333,7 @@ export function registrarFirma(app, { supabase }) {
     if (c.estado === 'firmado') return res.status(409).json({ error: 'Este contrato ya fue firmado' })
     if (c.estado !== 'verificado' || vencido(c)) return res.status(403).json({ error: 'Primero verifica tu correo.' })
     if (!DOCS.every(col => c[col])) return res.status(400).json({ error: 'Faltan documentos: cédula (frente y reverso), licencia de conducción (frente y reverso) y selfie.' })
-    const { nombre, documento, acepta, autoriza_datos, licencia_numero, licencia_categoria, licencia_vencimiento, firma_imagen } = req.body || {}
+    const { nombre, documento, acepta, autoriza_datos, licencia_numero, licencia_categoria, licencia_vencimiento, firma_imagen, ubicacion } = req.body || {}
     if (!acepta || !autoriza_datos) return res.status(400).json({ error: 'Debes aceptar el contrato y autorizar el tratamiento de tus datos.' })
     const nom = titulo(String(nombre || '').slice(0, 120)), doc = String(documento || '').trim().slice(0, 40)
     if (nom.length < 3 || doc.length < 5) return res.status(400).json({ error: 'Escribe tu nombre completo y tu número de documento.' })
@@ -340,6 +343,11 @@ export function registrarFirma(app, { supabase }) {
     if (!/^(B1|B2|B3|C1|C2|C3)$/.test(lic.categoria)) return res.status(400).json({ error: 'Para alquilar un vehículo se requiere licencia de categoría B1 o superior (B1, B2, B3, C1, C2 o C3). Las categorías A1 y A2 son solo para motocicletas.' })
     const hoyBogota = new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Bogota' }).format(new Date())
     if (lic.vencimiento < hoyBogota) return res.status(400).json({ error: 'Tu licencia de conducción está vencida. No es posible firmar el contrato con una licencia vencida.' })
+    // ubicación (coordenadas que entrega el navegador tras el permiso del cliente)
+    const la = Number(ubicacion && ubicacion.lat), lo = Number(ubicacion && ubicacion.lng), pr = Math.round(Number(ubicacion && ubicacion.precision_m))
+    if (!ubicacion || !Number.isFinite(la) || !Number.isFinite(lo) || Math.abs(la) > 90 || Math.abs(lo) > 180 || (la === 0 && lo === 0))
+      return res.status(400).json({ error: 'Necesitamos la ubicación de tu dispositivo para firmar. Toca "Compartir mi ubicación" y acepta el permiso.' })
+    const ubi = { lat: Number(la.toFixed(6)), lng: Number(lo.toFixed(6)), precision_m: Number.isFinite(pr) ? pr : null }
     // firma dibujada (PNG en data URL, trazo sobre fondo transparente)
     const m = /^data:image\/png;base64,([A-Za-z0-9+/=]+)$/.exec(String(firma_imagen || ''))
     const firmaPng = m ? Buffer.from(m[1], 'base64') : null
@@ -348,7 +356,7 @@ export function registrarFirma(app, { supabase }) {
     const firmaRuta = `${c.id}/firma-manuscrita.png`
     const upF = await supabase.storage.from(BUCKET).upload(firmaRuta, firmaPng, { contentType: 'image/png', upsert: true })
     if (upF.error) throw new Error(upF.error.message)
-    c.evidencia = { ...(c.evidencia || {}), licencia: lic, firma_manuscrita_path: firmaRuta, firma_manuscrita_sha256: sha256(firmaPng) }
+    c.evidencia = { ...(c.evidencia || {}), licencia: lic, ubicacion: ubi, firma_manuscrita_path: firmaRuta, firma_manuscrita_sha256: sha256(firmaPng) }
 
     const ahora = new Date()
     const ip = ipDe(req), ua = uaDe(req)
@@ -383,7 +391,7 @@ export function registrarFirma(app, { supabase }) {
       await enviarCorreo({ para: c.cliente_email, asunto: 'Tu contrato Car Help firmado', html, adjuntos: adj })
       const r = (c.evidencia && c.evidencia.resumen) || {}
       await enviarCorreo({ para: CORREO_EQUIPO, asunto: `Contrato firmado: ${nom}${r.num_reserva ? ' · ' + r.num_reserva : ''}`,
-        html: plantilla('Contrato firmado', `<p style="font-size:14px;line-height:1.6;margin:0">${nom} (${doc}) firmó el contrato${r.num_reserva ? ' de la reserva ' + r.num_reserva : ''}. Va adjunto el PDF con el certificado. La cédula, la licencia de conducción y la selfie están guardadas en el espacio privado.</p>`), adjuntos: adj })
+        html: plantilla('Contrato firmado', `<p style="font-size:14px;line-height:1.6;margin:0">${nom} (${doc}) firmó el contrato${r.num_reserva ? ' de la reserva ' + r.num_reserva : ''}. Va adjunto el PDF con el certificado. La cédula, la licencia de conducción y la selfie están guardadas en el espacio privado.</p>${c.evidencia && c.evidencia.ubicacion ? `<p style="font-size:14px;line-height:1.6;margin:10px 0 0">Ubicación al firmar: <a href="https://maps.google.com/?q=${c.evidencia.ubicacion.lat},${c.evidencia.ubicacion.lng}">ver en el mapa</a> (precisión aprox. ${c.evidencia.ubicacion.precision_m} m)</p>` : ''}`), adjuntos: adj })
     } catch (e) { console.error('[firma] correo de copia', e.message) }
 
     // Copia ordenada en Google Drive (año / mes / día / cliente)

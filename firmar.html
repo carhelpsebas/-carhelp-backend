@@ -41,6 +41,8 @@ input[type=text]:focus,input[type=date]:focus,select:focus{outline:2px solid #C9
 small.pie{display:block;text-align:center;color:#777;margin-top:18px;font-size:11px}
 a{color:#927B35}
 .oculto{display:none}
+.ubic-ok{font-size:13px;color:#2f7a4d;margin-top:6px;text-transform:none;letter-spacing:0;font-weight:600}
+.ubic-ok.err{color:#b3261e;font-weight:400}
 .firma-box{position:relative;border:1.5px dashed #C9AE45;background:#fff;margin-top:6px;border-radius:2px}
 .firma-box canvas{display:block;width:100%;height:auto;aspect-ratio:600/220;touch-action:none;cursor:crosshair}
 .firma-hint{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;color:#B9B2A0;font-size:14px;pointer-events:none;text-transform:none;letter-spacing:0;font-weight:400}
@@ -175,17 +177,34 @@ function paso4(){
   <label for="lcat">Categoría</label>
   <select id="lcat"><option value="">Selecciona…</option><option value="B1">B1 — Automóviles, camperos y camionetas (particular)</option><option value="B2">B2 — Camiones rígidos, buses y busetas (particular)</option><option value="B3">B3 — Articulados y tractocamiones (particular)</option><option value="C1">C1 — Automóviles, taxis y camionetas (servicio público)</option><option value="C2">C2 — Camiones rígidos, buses y busetas (público)</option><option value="C3">C3 — Vehículos articulados (público)</option></select><small style="color:#666;display:block;margin-top:4px;text-transform:none;letter-spacing:0;font-size:12px">Para alquilar se requiere mínimo categoría B1. Si tu licencia es solo A1 o A2 (motocicleta) no podrás firmar.</small>
   <label for="lven">Fecha de vencimiento</label><input type="date" id="lven">
+  <label>Ubicación</label>
+  <div class="ubic" id="ubic"><button type="button" class="btn sec" id="bu" style="margin-top:6px">Compartir mi ubicación</button><div class="ubic-ok" id="uok"></div></div>
+  <small style="color:#666;display:block;margin-top:4px;text-transform:none;letter-spacing:0;font-size:12px">Tu teléfono te pedirá permiso. Registramos dónde firmas para proteger tu contrato y el vehículo contra fraudes.</small>
   <label>Dibuja tu firma</label>
   <div class="firma-box"><canvas id="cv" width="600" height="220"></canvas><span class="firma-hint" id="fh">Firma aquí con el dedo o el mouse</span></div>
   <div class="firma-bar"><span>Debe parecerse a tu firma de la cédula.</span><button type="button" id="fb">Borrar</button></div>
   <label class="chk"><input type="checkbox" id="a1"> <span>Acepto el contrato de alquiler vehicular y sus condiciones, y firmo electrónicamente.</span></label>
-  <label class="chk"><input type="checkbox" id="a2"> <span>Autorizo a Car Help S.A.S. a tratar mis datos personales, incluidos mi imagen y documento de identidad (datos sensibles), para verificar mi identidad y conservar la evidencia de este contrato (Ley 1581 de 2012). No estoy obligado a autorizar el tratamiento de datos sensibles, pero sin ello no es posible firmar en línea.</span></label>
+  <label class="chk"><input type="checkbox" id="a2"> <span>Autorizo a Car Help S.A.S. a tratar mis datos personales, incluidos mi imagen y documento de identidad (datos sensibles), y la ubicación de mi dispositivo al momento de firmar, para verificar mi identidad, prevenir fraudes y conservar la evidencia de este contrato (Ley 1581 de 2012). No estoy obligado a autorizar el tratamiento de datos sensibles, pero sin ello no es posible firmar en línea.</span></label>
   <button class="btn" id="b4" disabled>Firmar contrato</button><div class="msg" id="msg" style="display:none"></div>`;
-  const val=()=>{ $('b4').disabled = !(tinta>=180 && $('a1').checked && $('a2').checked && $('nom').value.trim().length>=3 && $('doc').value.trim().length>=5 && $('lnum').value.trim().length>=5 && $('lcat').value && $('lven').value) };
+  const val=()=>{ $('b4').disabled = !(tinta>=180 && ubic && $('a1').checked && $('a2').checked && $('nom').value.trim().length>=3 && $('doc').value.trim().length>=5 && $('lnum').value.trim().length>=5 && $('lcat').value && $('lven').value) };
   ['a1','a2','nom','doc','lnum','lcat','lven'].forEach(i=>{$(i).addEventListener('input',val);$(i).addEventListener('change',val)});
   $('b4').onclick = firmar;
   iniciarFirma(val);
+  ubic = null;
+  $('bu').onclick = () => {
+    const bu=$('bu'), ok=$('uok');
+    if(!navigator.geolocation){ ok.className='ubic-ok err'; ok.textContent='Tu navegador no permite compartir ubicación. Abre el enlace en Chrome o Safari desde tu celular.'; return }
+    bu.disabled=true; bu.textContent='Obteniendo ubicación…'; ok.textContent='';
+    navigator.geolocation.getCurrentPosition(p=>{
+      ubic={lat:p.coords.latitude,lng:p.coords.longitude,precision_m:Math.round(p.coords.accuracy||0)};
+      ok.className='ubic-ok'; ok.textContent='✓ Ubicación registrada (precisión aprox. '+ubic.precision_m+' m)'; bu.style.display='none'; val();
+    },er=>{
+      ubic=null; bu.disabled=false; bu.textContent='Intentar de nuevo';
+      ok.className='ubic-ok err'; ok.textContent = er.code===1 ? 'Sin el permiso de ubicación no es posible firmar. Actívalo en los ajustes del navegador para este sitio y vuelve a intentar.' : 'No pudimos obtener tu ubicación. Revisa que el GPS esté activo e intenta de nuevo.'; val();
+    },{enableHighAccuracy:true,timeout:20000,maximumAge:0});
+  };
 }
+let ubic = null;   // coordenadas del dispositivo, obligatorias para firmar
 let tinta = 0;   // largo total del trazo dibujado (evita firmas vacías o un simple punto)
 function iniciarFirma(val){
   tinta = 0;
@@ -206,7 +225,7 @@ function firmaDataUrl(){   // PNG transparente; si pesa mucho se reduce
 async function firmar(){
   const b=$('b4'); ocupado(b,'Firmando…');
   try{
-    await api('/firmar',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({nombre:$('nom').value,documento:$('doc').value,acepta:$('a1').checked,autoriza_datos:$('a2').checked,licencia_numero:$('lnum').value,licencia_categoria:$('lcat').value,licencia_vencimiento:$('lven').value,firma_imagen:firmaDataUrl()})});
+    await api('/firmar',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({nombre:$('nom').value,documento:$('doc').value,acepta:$('a1').checked,autoriza_datos:$('a2').checked,licencia_numero:$('lnum').value,licencia_categoria:$('lcat').value,licencia_vencimiento:$('lven').value,firma_imagen:firmaDataUrl(),ubicacion:ubic})});
     listo(false);
   }catch(e){ libre(b); msg(e.message,true); }
 }
