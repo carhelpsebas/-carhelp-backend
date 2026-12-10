@@ -7626,7 +7626,23 @@ WhatsApp: +57 310 743 6082`;
   mostrarToast('Correo reenviado tal como se envió la última vez');
 }
 
+// Evita que un doble clic registre la misma liquidación dos veces (y duplique el egreso contable)
+let _guardandoLiquidacion = false;
 async function guardarDetalleLiquidacion() {
+  if (_guardandoLiquidacion) return;
+  _guardandoLiquidacion = true;
+  const btn = document.getElementById('dl-btn-guardar');
+  const textoOriginal = btn ? btn.textContent : '';
+  if (btn) { btn.disabled = true; btn.textContent = 'Guardando…'; }
+  try {
+    await _guardarDetalleLiquidacionInterno();
+  } finally {
+    _guardandoLiquidacion = false;
+    if (btn) { btn.disabled = false; btn.textContent = textoOriginal; }
+  }
+}
+
+async function _guardarDetalleLiquidacionInterno() {
   const vehiculoId = liqVehiculoModalActual;
   const ctx = liqDatosPeriodo[vehiculoId];
   if (!ctx) return;
