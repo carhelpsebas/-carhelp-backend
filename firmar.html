@@ -20,8 +20,8 @@ header .sub{letter-spacing:.25em;font-size:10px;color:#927B35}
 h2{font-size:18px;font-weight:600;margin:0 0 6px;text-align:center}
 p.lead{font-size:14px;color:#444;text-align:center;margin:0 0 16px}
 label{display:block;font-size:12px;letter-spacing:.08em;text-transform:uppercase;color:#927B35;margin:14px 0 5px;font-weight:600}
-input[type=text],input[type=email]{width:100%;padding:12px;border:1px solid #cfc7a8;border-radius:2px;font:inherit;font-size:16px;background:#fcfbef}
-input[type=text]:focus{outline:2px solid #C9AE45;border-color:#C9AE45}
+input[type=text],input[type=email],input[type=date],select{width:100%;padding:12px;border:1px solid #cfc7a8;border-radius:2px;font:inherit;font-size:16px;background:#fcfbef}
+input[type=text]:focus,input[type=date]:focus,select:focus{outline:2px solid #C9AE45;border-color:#C9AE45}
 .btn{display:block;width:100%;margin-top:18px;padding:14px;background:#1D1D1B;color:#D6BA4B;border:1px solid #C9AE45;font:inherit;letter-spacing:.1em;font-size:14px;cursor:pointer;text-transform:uppercase}
 .btn[disabled]{opacity:.45;cursor:not-allowed}
 .btn.sec{background:#fff;color:#1D1D1B;margin-top:10px}
@@ -163,20 +163,24 @@ async function subirFotos(){
 /* PASO 4 — firmar */
 function paso4(){
   pasos(4);
-  card.innerHTML = `<h2>Firma el contrato</h2><p class="lead">Escribe tus datos como aparecen en tu cédula.</p>
+  card.innerHTML = `<h2>Firma el contrato</h2><p class="lead">Escribe tus datos como aparecen en tu cédula y tu licencia.</p>
   <label for="nom">Nombre completo</label><input type="text" id="nom" autocomplete="name" value="${esc(info.nombre||'')}">
   <label for="doc">Número de documento</label><input type="text" id="doc" inputmode="numeric" autocomplete="off">
+  <label for="lnum">Número de licencia de conducción</label><input type="text" id="lnum" autocomplete="off">
+  <label for="lcat">Categoría</label>
+  <select id="lcat"><option value="">Selecciona…</option><option>A1</option><option>A2</option><option>B1</option><option>B2</option><option>B3</option><option>C1</option><option>C2</option><option>C3</option></select>
+  <label for="lven">Fecha de vencimiento</label><input type="date" id="lven">
   <label class="chk"><input type="checkbox" id="a1"> <span>Acepto el contrato de alquiler vehicular y sus condiciones, y firmo electrónicamente.</span></label>
   <label class="chk"><input type="checkbox" id="a2"> <span>Autorizo a Car Help S.A.S. a tratar mis datos personales, incluidos mi imagen y documento de identidad (datos sensibles), para verificar mi identidad y conservar la evidencia de este contrato (Ley 1581 de 2012). No estoy obligado a autorizar el tratamiento de datos sensibles, pero sin ello no es posible firmar en línea.</span></label>
   <button class="btn" id="b4" disabled>Firmar contrato</button><div class="msg" id="msg" style="display:none"></div>`;
-  const val=()=>{ $('b4').disabled = !($('a1').checked && $('a2').checked && $('nom').value.trim().length>=3 && $('doc').value.trim().length>=5) };
-  ['a1','a2','nom','doc'].forEach(i=>$(i).addEventListener('input',val));
+  const val=()=>{ $('b4').disabled = !($('a1').checked && $('a2').checked && $('nom').value.trim().length>=3 && $('doc').value.trim().length>=5 && $('lnum').value.trim().length>=5 && $('lcat').value && $('lven').value) };
+  ['a1','a2','nom','doc','lnum','lcat','lven'].forEach(i=>{$(i).addEventListener('input',val);$(i).addEventListener('change',val)});
   $('b4').onclick = firmar;
 }
 async function firmar(){
   const b=$('b4'); ocupado(b,'Firmando…');
   try{
-    await api('/firmar',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({nombre:$('nom').value,documento:$('doc').value,acepta:$('a1').checked,autoriza_datos:$('a2').checked})});
+    await api('/firmar',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({nombre:$('nom').value,documento:$('doc').value,acepta:$('a1').checked,autoriza_datos:$('a2').checked,licencia_numero:$('lnum').value,licencia_categoria:$('lcat').value,licencia_vencimiento:$('lven').value})});
     listo(false);
   }catch(e){ libre(b); msg(e.message,true); }
 }

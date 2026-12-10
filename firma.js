@@ -106,6 +106,8 @@ async function generarPdfFirmado({ original, c, nom, doc, ahora, ip, ua, contrat
   fila('Documento', 'Anexo de condiciones generales del contrato de alquiler vehicular — Car Help S.A.S. (NIT 901.697.903-5)')
   fila('Firmante', `${nom} · Documento ${doc}`)
   fila('Correo verificado', c.cliente_email)
+  const li = (c.evidencia && c.evidencia.licencia) || null
+  if (li) fila('Licencia de conducción', `N.º ${li.numero} · Categoría ${li.categoria} · Vence ${li.vencimiento}`)
   if (r.num_reserva) fila('Reserva', [r.num_reserva, r.vehiculo, r.fechas].filter(Boolean).join(' · '))
   fila('Fecha y hora de la firma (Colombia)', fechaBogota(ahora))
   fila('Fecha y hora UTC', ahora.toISOString())
@@ -171,6 +173,7 @@ export function registrarFirma(app, { supabase }) {
     const partes = new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Bogota', year: 'numeric', month: '2-digit', day: '2-digit' }).format(ahora).split('-')
     const datos = [
       `Cliente: ${nom}`, `Documento: ${doc}`, `Correo: ${c.cliente_email}`,
+      (c.evidencia && c.evidencia.licencia) ? `Licencia: N.º ${c.evidencia.licencia.numero} · Categoría ${c.evidencia.licencia.categoria} · Vence ${c.evidencia.licencia.vencimiento}` : null,
       r.num_reserva ? `Reserva: ${r.num_reserva}` : null, r.vehiculo ? `Vehículo: ${r.vehiculo}` : null, r.fechas ? `Fechas: ${r.fechas}` : null,
       `Firmado: ${fechaBogota(ahora)} (hora Colombia)`, `IP: ${ip}`,
       `SHA-256 contrato original: ${contratoHash}`, `SHA-256 PDF firmado: ${pdfHash}`, `ID interno: ${c.id}`,
@@ -306,10 +309,16 @@ export function registrarFirma(app, { supabase }) {
     if (c.estado === 'firmado') return res.status(409).json({ error: 'Este contrato ya fue firmado' })
     if (c.estado !== 'verificado' || vencido(c)) return res.status(403).json({ error: 'Primero verifica tu correo.' })
     if (!DOCS.every(col => c[col])) return res.status(400).json({ error: 'Faltan documentos: cédula (frente y reverso), licencia de conducción (frente y reverso) y selfie.' })
-    const { nombre, documento, acepta, autoriza_datos } = req.body || {}
+    const { nombre, documento, acepta, autoriza_datos, licencia_numero, licencia_categoria, licencia_vencimiento } = req.body || {}
     if (!acepta || !autoriza_datos) return res.status(400).json({ error: 'Debes aceptar el contrato y autorizar el tratamiento de tus datos.' })
     const nom = String(nombre || '').trim().slice(0, 120), doc = String(documento || '').trim().slice(0, 40)
     if (nom.length < 3 || doc.length < 5) return res.status(400).json({ error: 'Escribe tu nombre completo y tu número de documento.' })
+
+    const lic = { numero: String(licencia_numero || '').trim().slice(0, 30), categoria: String(licencia_categoria || '').trim().slice(0, 4).toUpperCase(), vencimiento: String(licencia_vencimiento || '').trim() }
+    if (lic.numero.length < 5 || !/^(A1|A2|B1|B2|B3|C1|C2|C3)$/.test(lic.categoria) || !/^\d{4}-\d{2}-\d{2}$/.test(lic.vencimiento)) return res.status(400).json({ error: 'Completa los datos de tu licencia: número, categoría y fecha de vencimiento.' })
+    const hoyBogota = new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Bogota' }).format(new Date())
+    if (lic.vencimiento < hoyBogota) return res.status(400).json({ error: 'Tu licencia de conducción está vencida. No es posible firmar el contrato con una licencia vencida.' })
+    c.evidencia = { ...(c.evidencia || {}), licencia: lic }
 
     const ahora = new Date()
     const ip = ipDe(req), ua = uaDe(req)
@@ -328,8 +337,9 @@ export function registrarFirma(app, { supabase }) {
       cliente_nombre: nom, cliente_doc: doc, contrato_hash: contratoHash,
       pdf_firmado_path: ruta, pdf_firmado_hash: pdfHash,
       autoriza_datos: true, autoriza_datos_en: ahora.toISOString(),
-      evidencia: { ...(c.evidencia || {}), acepta_contrato: true, firmante: { nombre: nom, documento: doc } },
+      evidencia: { ...c.evidencia, acepta_contrato: true, firmante: { nombre: nom, documento: doc } },
     })
+    c.evidencia = { ...c.evidencia, acepta_contrato: true, firmante: { nombre: nom, documento: doc } }
     await evento(c.id, 'firmado', req, { contrato_sha256: contratoHash, pdf_sha256: pdfHash })
 
     res.json({ ok: true })   // el cliente ya firmó: lo demás (correos y Drive) se hace en segundo plano
