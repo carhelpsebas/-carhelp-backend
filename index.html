@@ -1866,14 +1866,14 @@
         <div class="stat-extra" id="ct-ingresos-count">0 movimientos</div>
       </div>
       <div class="stat-card" style="border-color:rgba(224,82,82,0.3)">
-        <div class="stat-label">Egresos de hoy</div>
+        <div class="stat-label">Pagos a aliados y gastos de hoy</div>
         <div class="stat-value" id="ct-egresos-hoy" style="color:var(--rojo-alerta)">$ 0</div>
         <div class="stat-extra" id="ct-egresos-count">0 movimientos</div>
       </div>
       <div class="stat-card">
-        <div class="stat-label">Saldo del día</div>
+        <div class="stat-label">Utilidad de las liquidaciones de hoy</div>
         <div class="stat-value" id="ct-saldo-hoy">$ 0</div>
-        <div class="stat-extra">Ingresos - Egresos</div>
+        <div class="stat-extra">Cobrado al cliente − pagado al aliado</div>
       </div>
       <div class="stat-card">
         <div class="stat-label">Pendiente liquidar</div>
@@ -6885,7 +6885,10 @@ function renderResumenHoy() {
 
   renderLibroContable();
 
-  const saldo = totalIngresos - totalEgresos;
+  // Utilidad real de lo liquidado hoy: lo cobrado por esas rentas menos lo pagado al aliado/propietario
+  let saldo = 0, hayLiq = false;
+  egresos.filter(m => m.categoria === 'liquidacion').forEach(m => { const i = ctInfoLiquidacion(m); if (i) { saldo += i.util; hayLiq = true; } });
+  if (!hayLiq) saldo = totalIngresos - totalEgresos;
   const saldoEl = document.getElementById('ct-saldo-hoy');
   saldoEl.textContent = formatCOP(saldo);
   saldoEl.style.color = saldo >= 0 ? 'var(--verde-ok)' : 'var(--rojo-alerta)';
@@ -6971,6 +6974,31 @@ function renderLibroResumenMes() {
   cont.innerHTML = `<table style="width:100%;border-collapse:collapse;font-size:0.8rem;min-width:820px"><thead><tr>
     <th style="text-align:left;padding:8px 10px;background:var(--gris-medio)">${ctVistaLibro === 'mes' ? 'Mes' : 'Fecha'}</th>
     <th ${th}>Rentas</th><th ${th}>Otros ingresos</th><th ${th}>Total ingresos</th><th ${th}>Liquidaciones</th><th ${th}>Otros egresos</th><th ${th}>Total egresos</th><th ${th}>Utilidad</th><th ${th}>Acumulado</th></tr></thead><tbody>${tot}${cuerpo}</tbody></table>`;
+}
+
+// Detalle de una liquidación: cuánto se cobró a los clientes por las rentas incluidas, cuánto se pagó y la utilidad
+function ctInfoLiquidacion(mov) {
+  const l = ctLiquidaciones.find(x => x.movimiento_id === mov.id);
+  if (!l || !(l.ordenes_incluidas || []).length) return null;
+  const rentas = l.ordenes_incluidas.map(id => {
+    const r = reservas.find(x => x.id === id);
+    const ing = ctTodosMovs.filter(m => m.tipo === 'ingreso' && m.orden_id === id).reduce((a, m) => a + (parseFloat(m.valor) || 0), 0);
+    return { num: r ? r.num_reserva : '?', cliente: r ? r.nombre : '', dias: r ? r.periodos : '', ing };
+  });
+  const cobrado = rentas.reduce((a, r) => a + r.ing, 0);
+  const pagado = parseFloat(l.monto_final ?? l.monto_liquidado) || 0;
+  return { rentas, cobrado, pagado, util: cobrado - pagado };
+}
+function ctDetalleMov(m) {
+  let h = m.notas ? `<br><span style="font-size:0.7rem;color:var(--blanco-suave)">${m.notas}</span>` : '';
+  if (m.tipo === 'egreso' && m.categoria === 'liquidacion') {
+    const i = ctInfoLiquidacion(m);
+    if (i) h += `<br><span style="font-size:0.72rem;color:var(--dorado-suave)">${i.rentas.map(r => `${r.num} · ${r.cliente}${r.dias ? ' · ' + r.dias + ' día(s)' : ''}`).join(' | ')} — Cobrado al cliente <strong>${formatCOP(i.cobrado)}</strong> − pagado al aliado <strong>${formatCOP(i.pagado)}</strong> = utilidad Car Help <strong style="color:${i.util >= 0 ? 'var(--verde-ok)' : 'var(--rojo-alerta)'}">${formatCOP(i.util)}</strong></span>`;
+  } else if (m.tipo === 'ingreso' && m.orden_id) {
+    const r = reservas.find(x => x.id === m.orden_id);
+    if (r) h += `<br><span style="font-size:0.72rem;color:var(--dorado-suave)">Renta ${r.num_reserva} · ${r.nombre}${r.periodos ? ' · ' + r.periodos + ' día(s)' : ''}</span>`;
+  }
+  return h;
 }
 
 // Libro contable por renta: de dónde viene cada ingreso, cuánto se pagó al aliado/propietario y la utilidad
@@ -7079,7 +7107,7 @@ function renderTablaMovimientos() {
       <td>${fmtFecha(m.fecha)}</td>
       <td><span class="estado-pill" style="background:${m.tipo === 'ingreso' ? 'rgba(76,175,130,0.15)' : 'rgba(224,82,82,0.15)'};color:${m.tipo === 'ingreso' ? 'var(--verde-ok)' : 'var(--rojo-alerta)'}">${m.tipo === 'ingreso' ? 'Ingreso' : 'Egreso'}</span></td>
       <td>${catLabel[m.categoria] || m.categoria || '—'}</td>
-      <td>${m.concepto}${m.notas ? `<br><span style="font-size:0.7rem;color:var(--blanco-suave)">${m.notas}</span>` : ''}</td>
+      <td>${m.concepto}${ctDetalleMov(m)}</td>
       <td>${metLabel[m.metodo_pago] || '—'}</td>
       <td style="color:${m.tipo === 'ingreso' ? 'var(--verde-ok)' : 'var(--rojo-alerta)'};font-weight:700">${m.tipo === 'ingreso' ? '+' : '-'} ${formatCOP(m.valor)}</td>
       <td><button class="btn-peligro" onclick="eliminarMovimientoContable('${m.id}')">Eliminar</button></td>
