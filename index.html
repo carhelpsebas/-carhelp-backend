@@ -752,6 +752,18 @@
 
   /* Sin emojis: los contenedores de ícono que quedan vacíos se ocultan */
   .panel-icono:empty, .icono-grande:empty { display: none; }
+
+/* Botón de contrato con semáforo */
+.btn-contrato{display:inline-flex;align-items:center;gap:10px;background:#0A0A0A;color:#D6BA4B;border:1px solid #C9AE45;border-radius:8px;padding:6px 12px;font-family:inherit;cursor:pointer;line-height:1.15;text-align:left}
+.btn-contrato:hover{background:#151515;box-shadow:0 0 0 1px #C9AE45 inset}
+.btn-contrato .ct-txt{display:flex;flex-direction:column}
+.btn-contrato .ct-tit{font-size:0.72rem;font-weight:700;letter-spacing:.12em;text-transform:uppercase}
+.btn-contrato .ct-est{font-size:0.66rem;color:#bdb38a}
+.semaforo{display:inline-flex;gap:4px;background:#1b1b1b;border:1px solid #333;border-radius:20px;padding:4px 6px}
+.semaforo i{width:9px;height:9px;border-radius:50%;background:#3a3a3a;display:block}
+.semaforo i.r.on{background:#ff4d4d;box-shadow:0 0 7px 2px rgba(255,77,77,.75)}
+.semaforo i.a.on{background:#ffc83d;box-shadow:0 0 7px 2px rgba(255,200,61,.75)}
+.semaforo i.v.on{background:#3ddc84;box-shadow:0 0 7px 2px rgba(61,220,132,.75)}
 </style>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/html2pdf.js/0.10.1/html2pdf.bundle.min.js"></script>
 </head>
@@ -5324,11 +5336,12 @@ function renderReservas() {
         <button class="btn-secundario" onclick="abrirModalTramosVehiculo('${r.num_reserva}')">Vehículos por fecha</button>
         <button class="btn-secundario" onclick="reenviarCorreoReserva('${r.num_reserva}')">Ver / reenviar correo</button>
         <button class="btn-secundario" onclick="abrirModalEditarValores('${r.num_reserva}')">Editar valores</button>
-        <button class="btn-secundario" style="border-color:var(--dorado);color:var(--dorado)" onclick="abrirModalFirma('${r.num_reserva}')">Contrato</button>
+        <button class="btn-contrato" id="firma-btn-${r.id || ''}" onclick="abrirModalFirma('${r.num_reserva}')">${htmlBotonContrato(firmaEstados[r.id])}</button>
         <button class="btn-peligro" onclick="eliminarReserva('${r.num_reserva}')">Eliminar</button>
       </div>
     </div>
   `).join('');
+  cargarEstadosFirma();
 }
 
 
@@ -5337,6 +5350,31 @@ function renderReservas() {
    ════════════════════════════════════════════ */
 const FIRMA_PAGE = 'https://app.carhelp.com.co/firmar.html';
 let firmaReservaActual = null;
+
+/* Semáforo del botón Contrato en la lista de reservas */
+let firmaEstados = {};
+const FIRMA_SEMAFORO = {
+  none:       { luz: '',  txt: 'Sin enviar' },
+  pendiente:  { luz: 'a', txt: 'Pendiente de firma' },
+  verificado: { luz: 'a', txt: 'En proceso de firma' },
+  firmado:    { luz: 'v', txt: 'Firmado' },
+  vencido:    { luz: 'r', txt: 'Enlace vencido' },
+};
+function htmlBotonContrato(estado) {
+  const e = FIRMA_SEMAFORO[estado] || FIRMA_SEMAFORO.none;
+  return `<span class="semaforo" title="${e.txt}"><i class="r ${e.luz === 'r' ? 'on' : ''}"></i><i class="a ${e.luz === 'a' ? 'on' : ''}"></i><i class="v ${e.luz === 'v' ? 'on' : ''}"></i></span><span class="ct-txt"><span class="ct-tit">Contrato</span><span class="ct-est">${e.txt}</span></span>`;
+}
+async function cargarEstadosFirma() {
+  const ids = reservas.map(r => r.id).filter(Boolean);
+  if (!ids.length) return;
+  try {
+    const filas = await sbFetch('rpc/firma_estados', { method: 'POST', body: JSON.stringify({ p_ids: ids }) }) || [];
+    firmaEstados = {};
+    filas.forEach(f => { firmaEstados[f.orden_id] = f.estado; });
+    ids.forEach(id => { const b = document.getElementById('firma-btn-' + id); if (b) b.innerHTML = htmlBotonContrato(firmaEstados[id]); });
+  } catch (e) { console.warn('No se pudo cargar el estado de los contratos:', e.message); }
+}
+
 
 async function abrirModalFirma(num) {
   const r = reservas.find(x => x.num_reserva === num);
@@ -5399,6 +5437,7 @@ async function enviarContratoFirma() {
   }
   btn.disabled = false; btn.textContent = 'Enviar contrato a firmar';
   await refrescarEstadoFirma();
+  cargarEstadosFirma();
 }
 
 async function cambiarEstadoReserva(num, estado) {
@@ -8339,7 +8378,7 @@ WhatsApp: +57 310 743 6082`;
 }
 
 function abrirModal(id) { document.getElementById(id).classList.add('visible'); }
-function cerrarModal(id) { document.getElementById(id).classList.remove('visible'); }
+function cerrarModal(id) { document.getElementById(id).classList.remove('visible'); if (id === 'modal-firma' && typeof cargarEstadosFirma === 'function') cargarEstadosFirma(); }
 
 // ── Autocomplete clientes en reservas ──
 let _autocompleteTimer = null;
