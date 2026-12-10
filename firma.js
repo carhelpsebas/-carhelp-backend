@@ -67,7 +67,7 @@ function plantilla(titulo, cuerpoHtml) {
 // ------------------------------------------------------------
 const fechaBogota = (d) => new Intl.DateTimeFormat('es-CO', { timeZone: 'America/Bogota', dateStyle: 'long', timeStyle: 'medium' }).format(new Date(d))
 const NOMBRES_EV = { creado: 'Contrato generado', enlace_enviado: 'Enlace de firma enviado al correo', otp_enviado: 'Código de verificación enviado al correo',
-  correo_verificado: 'Correo verificado con código', documentos_subidos: 'Cédula y selfie cargadas', firmado: 'Contrato firmado' }
+  correo_verificado: 'Correo verificado con código', guardado_en_drive: 'Copia guardada en Google Drive', documentos_subidos: 'Cédula y selfie cargadas', firmado: 'Contrato firmado' }
 
 async function generarPdfFirmado({ original, c, nom, doc, ahora, ip, ua, contratoHash, eventos }) {
   const pdf = await PDFDocument.load(original)
@@ -148,6 +148,39 @@ export function registrarFirma(app, { supabase }) {
   }
   const envolver = (fn) => async (req, res) => {
     try { await fn(req, res) } catch (e) { console.error('[firma]', e); res.status(500).json({ error: 'Error interno. Intenta de nuevo.' }) }
+  }
+
+  // ------------------------------------------------------------
+  // Google Drive: se activa solo si existen DRIVE_WEBHOOK_URL y DRIVE_SECRET
+  // ------------------------------------------------------------
+  async function guardarEnDrive({ c, nom, doc, ahora, ip, pdf, pdfHash, contratoHash }) {
+    const url = process.env.DRIVE_WEBHOOK_URL, secreto = process.env.DRIVE_SECRET
+    if (!url || !secreto) return
+    const r = (c.evidencia && c.evidencia.resumen) || {}
+    const archivos = [{ nombre: 'Contrato-firmado.pdf', mime: 'application/pdf', base64: Buffer.from(pdf).toString('base64') }]
+    for (const [col, nombre] of [['cedula_frente_path', 'Cedula-frente'], ['cedula_reverso_path', 'Cedula-reverso'], ['selfie_path', 'Selfie']]) {
+      if (!c[col]) continue
+      const { data, error } = await supabase.storage.from(BUCKET).download(c[col])
+      if (error) throw new Error(`no pude leer ${nombre}: ${error.message}`)
+      const ext = c[col].split('.').pop() || 'jpg'
+      archivos.push({ nombre: `${nombre}.${ext}`, mime: `image/${ext === 'jpg' ? 'jpeg' : ext}`, base64: Buffer.from(await data.arrayBuffer()).toString('base64') })
+    }
+    const partes = new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Bogota', year: 'numeric', month: '2-digit', day: '2-digit' }).format(ahora).split('-')
+    const datos = [
+      `Cliente: ${nom}`, `Documento: ${doc}`, `Correo: ${c.cliente_email}`,
+      r.num_reserva ? `Reserva: ${r.num_reserva}` : null, r.vehiculo ? `Vehículo: ${r.vehiculo}` : null, r.fechas ? `Fechas: ${r.fechas}` : null,
+      `Firmado: ${fechaBogota(ahora)} (hora Colombia)`, `IP: ${ip}`,
+      `SHA-256 contrato original: ${contratoHash}`, `SHA-256 PDF firmado: ${pdfHash}`, `ID interno: ${c.id}`,
+    ].filter(Boolean).join('\n')
+    const resp = await fetch(url, {
+      method: 'POST', redirect: 'follow', headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+      body: JSON.stringify({ secreto, anio: partes[0], mes: partes[1], dia: partes[2], cliente: nom, reserva: r.num_reserva || '', datos, archivos }),
+      signal: AbortSignal.timeout(60000),
+    })
+    const d = await resp.json().catch(() => ({}))
+    if (!resp.ok || !d.ok) throw new Error(d.error || `Drive respondió ${resp.status}`)
+    await actualizar(c.id, { evidencia: { ...(c.evidencia || {}), acepta_contrato: true, firmante: { nombre: nom, documento: doc }, drive_url: d.url } })
+    await evento(c.id, 'guardado_en_drive', null, { url: d.url })
   }
 
   // ---- 1) Enviar el enlace de firma al cliente (lo llama la app de administración) ----
@@ -296,7 +329,9 @@ export function registrarFirma(app, { supabase }) {
     })
     await evento(c.id, 'firmado', req, { contrato_sha256: contratoHash, pdf_sha256: pdfHash })
 
-    // Copia al cliente y al equipo (no bloquea la firma si el correo falla)
+    res.json({ ok: true })   // el cliente ya firmó: lo demás (correos y Drive) se hace en segundo plano
+
+    // Copia al cliente y al equipo (si falla, la firma sigue válida)
     try {
       const adj = [{ filename: 'Contrato-Car-Help-firmado.pdf', content: Buffer.from(pdf).toString('base64') }]
       const html = plantilla('Contrato firmado', `
@@ -307,7 +342,9 @@ export function registrarFirma(app, { supabase }) {
       await enviarCorreo({ para: CORREO_EQUIPO, asunto: `Contrato firmado: ${nom}${r.num_reserva ? ' · ' + r.num_reserva : ''}`,
         html: plantilla('Contrato firmado', `<p style="font-size:14px;line-height:1.6;margin:0">${nom} (${doc}) firmó el contrato${r.num_reserva ? ' de la reserva ' + r.num_reserva : ''}. Va adjunto el PDF con el certificado. La cédula y la selfie están guardadas en el espacio privado.</p>`), adjuntos: adj })
     } catch (e) { console.error('[firma] correo de copia', e.message) }
-    res.json({ ok: true })
+
+    // Copia ordenada en Google Drive (año / mes / día / cliente)
+    await guardarEnDrive({ c, nom, doc, ahora, ip, pdf, pdfHash, contratoHash }).catch(e => console.error('[firma] drive', e.message))
   }))
 
   // ---- 8) Descargar el PDF firmado (quien tenga el enlace personal) ----
