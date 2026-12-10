@@ -316,6 +316,7 @@ export function registrarFirma(app, { supabase }) {
 
     const lic = { numero: String(licencia_numero || '').trim().slice(0, 30), categoria: String(licencia_categoria || '').trim().slice(0, 4).toUpperCase(), vencimiento: String(licencia_vencimiento || '').trim() }
     if (lic.numero.length < 5 || !/^(A1|A2|B1|B2|B3|C1|C2|C3)$/.test(lic.categoria) || !/^\d{4}-\d{2}-\d{2}$/.test(lic.vencimiento)) return res.status(400).json({ error: 'Completa los datos de tu licencia: número, categoría y fecha de vencimiento.' })
+    if (!/^(B1|B2|B3|C1|C2|C3)$/.test(lic.categoria)) return res.status(400).json({ error: 'Para alquilar un vehículo se requiere licencia de categoría B1 o superior (B1, B2, B3, C1, C2 o C3). Las categorías A1 y A2 son solo para motocicletas.' })
     const hoyBogota = new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Bogota' }).format(new Date())
     if (lic.vencimiento < hoyBogota) return res.status(400).json({ error: 'Tu licencia de conducción está vencida. No es posible firmar el contrato con una licencia vencida.' })
     c.evidencia = { ...(c.evidencia || {}), licencia: lic }
