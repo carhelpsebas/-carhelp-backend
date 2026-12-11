@@ -7300,7 +7300,8 @@ function ctInfoLiquidacion(mov) {
   const rentas = l.ordenes_incluidas.map(id => {
     const r = reservas.find(x => x.id === id);
     const ing = ctTodosMovs.filter(m => m.tipo === 'ingreso' && m.orden_id === id).reduce((a, m) => a + (parseFloat(m.valor) || 0), 0);
-    return { num: r ? r.num_reserva : '?', cliente: r ? r.nombre : '', dias: r ? r.periodos : '', ing };
+    const dl = (l.dias_por_orden && l.dias_por_orden[id] != null && r && r.periodos) ? Number(l.dias_por_orden[id]) : null;
+    return { num: r ? r.num_reserva : '?', cliente: r ? r.nombre : '', dias: dl != null ? dl : (r ? r.periodos : ''), ing: dl != null ? ing * dl / r.periodos : ing };
   });
   const cobrado = rentas.reduce((a, r) => a + r.ing, 0);
   const pagado = parseFloat(l.monto_final ?? l.monto_liquidado) || 0;
@@ -7334,11 +7335,11 @@ function ctConstruirFilas(enRango, soloPorFechaRenta) {
   ctLiquidaciones.forEach(l => {
     const ids = l.ordenes_incluidas || [];
     if (!ids.length) return;
-    const pesos = ids.map(id => { const r = reservas.find(x => x.id === id); return r ? (r.periodos || 1) : 1; });
+    const pesos = ids.map(id => { const r = reservas.find(x => x.id === id); return (l.dias_por_orden && l.dias_por_orden[id] != null) ? Number(l.dias_por_orden[id]) : (r ? (r.periodos || 1) : 1); });
     const tot = pesos.reduce((a, b) => a + b, 0) || 1;
     const mv = ctTodosMovs.find(m => m.id === l.movimiento_id);
     const veh = vehiculos.find(x => x.id === l.vehiculo_id);
-    ids.forEach((id, i) => { liqPorOrden[id] = { monto: num(l.monto_final ?? l.monto_liquidado) * pesos[i] / tot, fecha: mv ? mv.fecha : (l.created_at || '').slice(0, 10), receptor: veh ? (l.tipo === 'propietario' ? veh.propietarioNombre : veh.aliadoNombre) : '' }; });
+    ids.forEach((id, i) => { const ant = liqPorOrden[id]; liqPorOrden[id] = { dias: (ant ? ant.dias : 0) + pesos[i], parcial: !!l.dias_por_orden, monto: (ant ? ant.monto : 0) + num(l.monto_final ?? l.monto_liquidado) * pesos[i] / tot, fecha: mv ? mv.fecha : (l.created_at || '').slice(0, 10), receptor: veh ? (l.tipo === 'propietario' ? veh.propietarioNombre : veh.aliadoNombre) : '' }; });
     if (l.movimiento_id) movLiqVinculados.add(l.movimiento_id);
   });
 
@@ -7351,7 +7352,11 @@ function ctConstruirFilas(enRango, soloPorFechaRenta) {
     let origen = 'Propio', pago = 0, estado = '', prov = false;
     if (v && v.procedencia === 'aliado') {
       origen = 'Aliado: ' + (v.aliadoNombre || '—');
-      if (liq) { pago = liq.monto; estado = `Liquidado a ${liq.receptor || 'el aliado'} el ${fmtFecha(liq.fecha)}`; }
+      if (liq) {
+        pago = liq.monto;
+        const faltan = (liq.parcial && r) ? (r.periodos || 0) - liq.dias : 0;
+        estado = faltan > 0 ? `Liquidación parcial a ${liq.receptor || 'el aliado'} (${liq.dias} de ${r.periodos} días) el ${fmtFecha(liq.fecha)}` : `Liquidado a ${liq.receptor || 'el aliado'} el ${fmtFecha(liq.fecha)}`;
+      }
       else if (r && r.estado === 'finalizada') { pago = (r.periodos || 0) * (v.aliadoTarifaDia || 0); prov = true; estado = 'Por liquidar (estimado)'; }
       else estado = 'Renta en curso';
     } else if (v && v.procedencia === 'propietario') {
@@ -7612,29 +7617,46 @@ function diasUsoAliadoEnRango(vehiculoId, inicioStr, finStr) {
   return dias;
 }
 
-// Rentas finalizadas de un aliado que aún no se han incluido en ninguna liquidación (sin importar el mes calendario)
-async function obtenerPendientesAliado(vehiculoId) {
+function sumarDiasFecha(fecha, n) {
+  const d = new Date(fecha + 'T00:00:00'); d.setDate(d.getDate() + n); return soloFecha(d);
+}
+// Rentas de un aliado con días sin liquidar. Las finalizadas se liquidan completas (o lo que falte si hubo una liquidación parcial).
+// Con incluirEnCurso, las rentas en curso (entrega realizada) también aparecen para liquidar los días ya transcurridos, en cualquier momento.
+async function obtenerPendientesAliado(vehiculoId, opciones) {
+  const incluirEnCurso = !!(opciones && opciones.incluirEnCurso);
   let liquidacionesPrevias = [];
   try {
     liquidacionesPrevias = await sbSelect('liquidaciones', `&vehiculo_id=eq.${vehiculoId}&tipo=eq.aliado`);
   } catch(e) {}
-  const idsYaLiquidados = new Set();
-  liquidacionesPrevias.forEach(l => (l.ordenes_incluidas || []).forEach(id => idsYaLiquidados.add(id)));
+  // Días ya liquidados por renta. Una liquidación anterior sin detalle (dias_por_orden vacío) cubrió la renta completa.
+  const diasLiq = {};
+  liquidacionesPrevias.forEach(l => (l.ordenes_incluidas || []).forEach(id => {
+    const d = (l.dias_por_orden && l.dias_por_orden[id] != null) ? Number(l.dias_por_orden[id]) : Infinity;
+    diasLiq[id] = (diasLiq[id] || 0) + d;
+  }));
 
-  const pendientes = reservas.filter(r =>
-    r.vehiculo_id === vehiculoId && r.estado === 'finalizada' && r.id && !idsYaLiquidados.has(r.id) && r.fecha_inicio && r.fecha_fin
-  );
-
-  const detalle = pendientes.map(r => ({
-    id: r.id, num_reserva: r.num_reserva, nombre: r.nombre,
-    fecha_inicio: r.fecha_inicio, fecha_fin: r.fecha_fin,
+  const hoy = soloFecha(new Date());
+  const detalle = [];
+  reservas.forEach(r => {
+    if (r.vehiculo_id !== vehiculoId || !r.id || !r.fecha_inicio || !r.fecha_fin) return;
+    const enCurso = r.estado === 'entregado';
+    if (!(r.estado === 'finalizada' || (incluirEnCurso && enCurso))) return;
+    const total = r.periodos || (diasEntre(r.fecha_inicio, r.fecha_fin) + 1);
+    const ya = diasLiq[r.id] || 0;
     // Se usan los períodos de 24h realmente facturados al cliente (r.periodos), no los días de calendario
-    // completos entre las fechas, ya que eso puede sumar un día de más si la renta terminó antes de esa hora.
-    dias: r.periodos || (diasEntre(r.fecha_inicio, r.fecha_fin) + 1)
-  })).sort((a, b) => a.fecha_inicio.localeCompare(b.fecha_inicio));
+    const restantes = total - ya;
+    if (!(restantes > 0)) return;
+    const base = { id: r.id, num_reserva: r.num_reserva, nombre: r.nombre, fecha_inicio: ya > 0 ? sumarDiasFecha(r.fecha_inicio, ya) : r.fecha_inicio, fecha_fin: r.fecha_fin, periodos: total, liquidados: ya };
+    if (r.estado === 'finalizada') { detalle.push({ ...base, dias: restantes, parcial: false }); return; }
+    // En curso: días completos transcurridos desde la entrega (el día en curso se puede sumar a mano)
+    const transcurridos = Math.min(total, Math.max(0, diasEntre(r.fecha_inicio, hoy)));
+    const disponibles = transcurridos - ya;
+    if (disponibles > 0) detalle.push({ ...base, dias: disponibles, parcial: true, maxDias: restantes, transcurridos });
+  });
+  detalle.sort((a, b) => a.fecha_inicio.localeCompare(b.fecha_inicio));
 
   const totalDias = detalle.reduce((s, d) => s + d.dias, 0);
-  return { detalle, totalDias, idsIncluidos: pendientes.map(r => r.id) };
+  return { detalle, totalDias, idsIncluidos: detalle.map(r => r.id) };
 }
 
 async function renderLiquidaciones() {
@@ -7654,7 +7676,7 @@ async function renderLiquidaciones() {
 
     // ═══ ALIADOS: se basan en rentas finalizadas reales, no en ciclos de calendario ═══
     if (v.procedencia === 'aliado') {
-      const pend = await obtenerPendientesAliado(v.id);
+      const pend = await obtenerPendientesAliado(v.id, { incluirEnCurso: true });
 
       if (pend.detalle.length === 0) {
         return `
@@ -7662,7 +7684,7 @@ async function renderLiquidaciones() {
           <div class="item-info">
             <div class="item-titulo">${v.nombre} ${v.placa ? '('+v.placa+')' : ''} <span class="num-reserva">Aliado</span></div>
             <div class="item-detalle">Aliado: <strong>${v.aliadoNombre || 'Sin definir'}</strong> · Tarifa por día: <strong>${formatCOP(v.aliadoTarifaDia || 0)}</strong></div>
-            <div class="item-detalle" style="color:var(--verde-ok)">No hay rentas finalizadas pendientes por liquidar</div>
+            <div class="item-detalle" style="color:var(--verde-ok)">No hay días pendientes por liquidar (finalizados ni en curso)</div>
           </div>
         </div>`;
       }
@@ -7682,8 +7704,11 @@ async function renderLiquidaciones() {
           <div class="item-info">
             <div class="item-titulo">${v.nombre} ${v.placa ? '('+v.placa+')' : ''} <span class="num-reserva">${p.num_reserva}</span></div>
             <div class="item-detalle">Aliado: <strong>${v.aliadoNombre || 'Sin definir'}</strong> · Cliente: <strong>${p.nombre}</strong></div>
-            <div class="item-detalle">${fmtFecha(p.fecha_inicio)} → ${fmtFecha(p.fecha_fin)} · <strong>${p.dias}</strong> día(s) · Tarifa por día: <strong>${formatCOP(v.aliadoTarifaDia || 0)}</strong></div>
-            <div style="font-size:0.7rem;color:var(--azul-info);margin-top:4px">Toca la tarjeta para liquidar esta renta →</div>
+            ${p.parcial
+              ? `<div class="item-detalle"><span style="color:var(--azul-info);font-weight:700">EN CURSO · liquidación parcial</span> · ${p.transcurridos} de ${p.periodos} día(s) corridos${p.liquidados > 0 ? ` · ya liquidados ${p.liquidados}` : ''} · Tarifa por día: <strong>${formatCOP(v.aliadoTarifaDia || 0)}</strong></div>
+                 <div style="font-size:0.7rem;color:var(--azul-info);margin-top:4px">Toca para liquidar los <strong>${p.dias}</strong> día(s) ya corridos (puedes cambiar los días) →</div>`
+              : `<div class="item-detalle">${fmtFecha(p.fecha_inicio)} → ${fmtFecha(p.fecha_fin)} · <strong>${p.dias}</strong> día(s)${p.liquidados > 0 ? ` (restantes; ya liquidados ${p.liquidados})` : ''} · Tarifa por día: <strong>${formatCOP(v.aliadoTarifaDia || 0)}</strong></div>
+                 <div style="font-size:0.7rem;color:var(--azul-info);margin-top:4px">Toca la tarjeta para liquidar esta renta →</div>`}
           </div>
           <div style="text-align:right">
             <div style="font-family:'Syne',sans-serif;font-weight:800;font-size:1.1rem;color:var(--dorado-suave)">${formatCOP(montoRenta)}</div>
@@ -7831,7 +7856,7 @@ async function abrirLiquidacionRealizada(liqId) {
   const ids = registro.ordenes_incluidas || [];
   const rentas = ids.map(id => reservas.find(r => r.id === id)).filter(Boolean).map(r => ({
     id: r.id, num_reserva: r.num_reserva, nombre: r.nombre, fecha_inicio: r.fecha_inicio, fecha_fin: r.fecha_fin,
-    dias: r.periodos || (diasEntre(r.fecha_inicio, r.fecha_fin) + 1)
+    dias: (registro.dias_por_orden && registro.dias_por_orden[r.id] != null) ? Number(registro.dias_por_orden[r.id]) : (r.periodos || (diasEntre(r.fecha_inicio, r.fecha_fin) + 1))
   }));
   // Solo se edita como "por rentas" si todas las rentas originales se encuentran; si no, se conservan sus vínculos tal cual
   const porRentas = registro.tipo === 'aliado' && ids.length > 0 && rentas.length === ids.length;
@@ -8065,9 +8090,15 @@ function recalcularMontoAliadoSeleccion() {
   const checks = document.querySelectorAll('.dl-renta-check');
   let diasSeleccionados = 0;
   const idsSeleccionados = [];
+  ctx.diasPorOrdenSel = {};
   checks.forEach(chk => {
     if (chk.checked) {
-      diasSeleccionados += parseFloat(chk.dataset.dias) || 0;
+      // Renta en curso: los días a liquidar los escribe el usuario (entre 1 y los que faltan por liquidar)
+      const inp = document.querySelector('.dl-renta-dias[data-id="' + chk.dataset.id + '"]');
+      let d = parseFloat(chk.dataset.dias) || 0;
+      if (inp) d = Math.min(Math.max(parseInt(inp.value) || 0, 0), parseInt(inp.max) || 0);
+      ctx.diasPorOrdenSel[chk.dataset.id] = d;
+      diasSeleccionados += d;
       idsSeleccionados.push(chk.dataset.id);
     }
   });
@@ -8085,6 +8116,8 @@ async function abrirDetalleLiquidacion(vehiculoId) {
   const { vehiculo: v, periodoLabel, ingresos, gastosPropietario, gastosEmpresa, dias, montoBase, registro, gastosListaPropietario, esAliadoPorRentas, pendientesDetalle } = ctx;
   ctx.idsIncluidosSeleccionados = ctx.idsIncluidos ? [...ctx.idsIncluidos] : [];
   ctx.diasSeleccionados = dias;
+  ctx.diasPorOrdenSel = {};
+  (pendientesDetalle || []).forEach(p => { ctx.diasPorOrdenSel[p.id] = p.dias; });
 
   document.getElementById('dl-vehiculo-nombre').textContent = `${v.nombre} ${v.placa ? '('+v.placa+')' : ''}`;
 
@@ -8100,7 +8133,10 @@ async function abrirDetalleLiquidacion(vehiculoId) {
       ? pendientesDetalle.map(p => `
         <label style="display:flex;align-items:center;gap:8px;background:var(--gris-oscuro);border:1px solid var(--borde);border-radius:8px;padding:8px 10px;margin-bottom:6px;font-size:0.78rem;cursor:pointer">
           <input type="checkbox" class="dl-renta-check" data-id="${p.id}" data-dias="${p.dias}" checked onchange="recalcularMontoAliadoSeleccion()" style="width:auto">
-          <span>${p.num_reserva} — ${p.nombre}: ${fmtFecha(p.fecha_inicio)} → ${fmtFecha(p.fecha_fin)} (${p.dias} día(s))</span>
+          ${p.parcial
+            ? `<span style="flex:1">${p.num_reserva} — ${p.nombre}: <strong style="color:var(--azul-info)">EN CURSO</strong> desde ${fmtFecha(p.fecha_inicio)}. Días a liquidar ahora (máx. ${p.maxDias}):</span>
+               <input type="number" class="dl-renta-dias" data-id="${p.id}" min="1" max="${p.maxDias}" step="1" value="${p.dias}" oninput="recalcularMontoAliadoSeleccion()" style="width:64px;text-align:center">`
+            : `<span>${p.num_reserva} — ${p.nombre}: ${fmtFecha(p.fecha_inicio)} → ${fmtFecha(p.fecha_fin)} (${p.dias} día(s))</span>`}
         </label>`).join('')
       : '<div style="font-size:0.75rem;color:var(--blanco-suave)">No hay rentas finalizadas pendientes por liquidar.</div>';
     document.getElementById('dl-resumen').innerHTML =
@@ -8292,7 +8328,18 @@ async function _guardarDetalleLiquidacionInterno() {
     ? pendientesDetalle.filter(p => (ctx.idsIncluidosSeleccionados || []).includes(p.id))
     : [];
   const idsIncluidos = esAliadoPorRentas ? rentasSeleccionadas.map(p => p.id) : [];
-  const dias = esAliadoPorRentas ? (ctx.diasSeleccionados ?? ctx.dias) : ctx.dias;
+  // Días liquidados por renta (en una renta en curso son los que eligió el usuario) y fechas reales de cada tramo
+  const diasPorOrden = {};
+  const rentasLiq = rentasSeleccionadas.map(p => {
+    const d = (ctx.diasPorOrdenSel && ctx.diasPorOrdenSel[p.id] != null) ? ctx.diasPorOrdenSel[p.id] : p.dias;
+    diasPorOrden[p.id] = d;
+    return { ...p, dias: d, fecha_fin: p.parcial ? sumarDiasFecha(p.fecha_inicio, Math.max(d, 1) - 1) : p.fecha_fin };
+  });
+  if (esAliadoPorRentas && rentasLiq.some(p => !(p.dias > 0))) {
+    mostrarToast('Indica cuántos días liquidar (mínimo 1) en cada renta seleccionada', '#E05252');
+    return;
+  }
+  const dias = esAliadoPorRentas ? rentasLiq.reduce((a, p) => a + p.dias, 0) : ctx.dias;
 
   if (esAliadoPorRentas && rentasSeleccionadas.length === 0) {
     mostrarToast('Selecciona al menos una renta para liquidar', '#E05252');
@@ -8300,8 +8347,9 @@ async function _guardarDetalleLiquidacionInterno() {
   }
 
   // Para aliados por rentas reales no hay un "ciclo" de calendario: se usa el rango real de las rentas seleccionadas
-  const periodoInicio = esAliadoPorRentas ? (rentasSeleccionadas[0]?.fecha_inicio || soloFecha(new Date())) : ctx.ciclo.inicio;
-  const periodoFin = esAliadoPorRentas ? (rentasSeleccionadas[rentasSeleccionadas.length-1]?.fecha_fin || soloFecha(new Date())) : ctx.ciclo.fin;
+  const periodoParcialGuardado = !!(registro && registro.dias_por_orden);   // al editar una liquidación parcial se conserva su período
+  const periodoInicio = periodoParcialGuardado ? registro.periodo_inicio : (esAliadoPorRentas ? (rentasLiq[0]?.fecha_inicio || soloFecha(new Date())) : ctx.ciclo.inicio);
+  const periodoFin = periodoParcialGuardado ? registro.periodo_fin : (esAliadoPorRentas ? (rentasLiq[rentasLiq.length-1]?.fecha_fin || soloFecha(new Date())) : ctx.ciclo.fin);
 
   const esCorreccion = !!registro;
   const correo = v.procedencia === 'propietario' ? v.propietarioEmail : v.aliadoEmail;
@@ -8341,6 +8389,7 @@ async function _guardarDetalleLiquidacionInterno() {
       correo_destino: correo || null,
       movimiento_id: registro?.movimiento_id || nuevoMovimientoId || null,
       ordenes_incluidas: esAliadoPorRentas ? (idsIncluidos || []) : (registro?.ordenes_incluidas || []),
+      dias_por_orden: registro ? (registro.dias_por_orden || null) : (esAliadoPorRentas ? diasPorOrden : null),
       comprobantes_pago: liqComprobantesTrabajo
     };
 
@@ -8364,8 +8413,8 @@ async function _guardarDetalleLiquidacionInterno() {
     const bloqueFacturas = (gastosListaPropietario && gastosListaPropietario.length > 0)
       ? '\nGastos descontados en este período:\n' + gastosListaPropietario.map(g => `  • ${g.descripcion || g.tipo}: ${formatCOP(g.valor)}${g.factura_url ? ` — Ver factura: ${g.factura_url}` : ''}`).join('\n') + '\n'
       : '';
-    const bloqueRentas = esAliadoPorRentas && pendientesDetalle && pendientesDetalle.length > 0
-      ? '\nRentas incluidas en esta liquidación:\n' + pendientesDetalle.map(p => `  • ${p.num_reserva}: ${fmtFecha(p.fecha_inicio)} al ${fmtFecha(p.fecha_fin)} (${p.dias} día(s))`).join('\n') + '\n'
+    const bloqueRentas = esAliadoPorRentas && rentasLiq.length > 0
+      ? '\nRentas incluidas en esta liquidación:\n' + rentasLiq.map(p => `  • ${p.num_reserva}: ${fmtFecha(p.fecha_inicio)} al ${fmtFecha(p.fecha_fin)} (${p.dias} día(s))${p.parcial ? ' — liquidación parcial, la renta sigue en curso' : ''}`).join('\n') + '\n'
       : '';
     const bloqueComprobantes = liqComprobantesTrabajo.length > 0
       ? '\nComprobante(s) de pago:\n' + liqComprobantesTrabajo.map(c => `  • ${fmtFecha(c.fecha)}${c.valor ? ` — ${formatCOP(c.valor)}` : ''} — Ver comprobante: ${c.url}`).join('\n') + '\n'
