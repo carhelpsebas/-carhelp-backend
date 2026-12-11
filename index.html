@@ -1912,7 +1912,7 @@
       <strong id="ct-mes-label" style="min-width:170px;text-align:center;font-size:1rem"></strong>
       <button class="btn-secundario" onclick="ctCambiarMesCards(1)">▶</button>
       <span style="font-size:0.72rem;color:var(--blanco-suave)">Las tarjetas cuentan las rentas de este mes (por la fecha de la renta)</span>
-      <span style="font-size:0.62rem;color:var(--blanco-suave);margin-left:auto">Versión contable 10/12 19:30</span>
+      <span style="font-size:0.62rem;color:var(--blanco-suave);margin-left:auto">Versión contable 10/12 19:45</span>
     </div>
     <div class="stats-grid">
       <div class="stat-card" style="border-color:rgba(76,175,130,0.3)">
@@ -7665,7 +7665,15 @@ async function obtenerPendientesAliado(vehiculoId, opciones) {
 
 async function renderLiquidaciones() {
   const cont = document.getElementById('ct-liquidaciones');
-  const relevantes = vehiculos.filter(v => v.procedencia === 'propietario' || v.procedencia === 'aliado');
+  // Si la app todavía está cargando los datos (por ejemplo, justo después de recargar la página), esperar a que terminen
+  for (let i = 0; cargandoDatos && i < 60; i++) await new Promise(r => setTimeout(r, 250));
+  let relevantes = vehiculos.filter(v => v.procedencia === 'propietario' || v.procedencia === 'aliado');
+  if (relevantes.length === 0) {   // lista vacía: volver a consultar los vehículos antes de dar por hecho que no hay ninguno
+    try {
+      const dataVeh = await sbSelect('vehiculos', '&order=created_at.desc');
+      if (dataVeh && dataVeh.length) { vehiculos = dataVeh.map(adaptarVehiculoDesdeSB); relevantes = vehiculos.filter(v => v.procedencia === 'propietario' || v.procedencia === 'aliado'); }
+    } catch (e) { console.warn('No se pudieron recargar los vehículos para liquidaciones:', e.message); }
+  }
 
   if (relevantes.length === 0) {
     cont.innerHTML = `<div class="estado-vacio"><div class="icono-grande"></div><p>No hay vehículos de propietarios o aliados registrados. Configura la procedencia desde el perfil del vehículo.</p></div>`;
@@ -10887,6 +10895,9 @@ async function actualizarRentasEnCurso() {
     await cargarDatos();
     if (sesion) {
       renderTodo();
+      // Si el usuario ya está en Contabilidad, rearmar las liquidaciones con los datos recién cargados
+      const ctl = document.getElementById('ct-liquidaciones');
+      if (ctl && ctl.offsetParent !== null) renderLiquidaciones();
       actualizarRentasEnCurso();
       cargarClientes();
     }
