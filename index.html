@@ -759,6 +759,8 @@
 .btn-contrato .ct-txt{display:flex;flex-direction:column}
 .btn-contrato .ct-tit{font-size:0.72rem;font-weight:700;letter-spacing:.12em;text-transform:uppercase}
 .btn-contrato .ct-est{font-size:0.66rem;color:#bdb38a}
+.btn-dias-liq{background:#0A0A0A;color:#D6BA4B;border:1px solid #C9AE45;border-radius:14px;cursor:pointer;font-family:inherit;font-weight:600}
+.btn-dias-liq:hover{background:#1b1b1b}
 .estado-res{display:inline-flex;flex-wrap:wrap;align-items:center;gap:2px;background:#0A0A0A;border:1px solid #C9AE45;border-radius:20px;padding:3px}
 .estado-res .er-paso{display:inline-flex;align-items:center;gap:6px;background:transparent;border:0;border-radius:16px;padding:5px 11px 5px 9px;font-family:inherit;font-size:0.7rem;font-weight:600;letter-spacing:.04em;color:#7d7762;cursor:pointer;transition:background .2s,color .2s}
 .estado-res .er-paso i{width:9px;height:9px;border-radius:50%;background:#3a3a3a;display:block;transition:all .25s}
@@ -7650,8 +7652,10 @@ async function obtenerPendientesAliado(vehiculoId, opciones) {
     if (r.estado === 'finalizada') { detalle.push({ ...base, dias: restantes, parcial: false }); return; }
     // En curso: días completos transcurridos desde la entrega (el día en curso se puede sumar a mano)
     const transcurridos = Math.min(total, Math.max(0, diasEntre(r.fecha_inicio, hoy)));
-    const disponibles = transcurridos - ya;
-    if (disponibles > 0) detalle.push({ ...base, dias: disponibles, parcial: true, maxDias: restantes, transcurridos });
+    const disponibles = Math.max(0, transcurridos - ya);
+    // Siempre se ofrece (aunque aún no haya días corridos): en rentas mensuales se suele liquidar al inicio.
+    // Propuesta: los días corridos; si todavía no hay ninguno, todo lo que falta.
+    detalle.push({ ...base, dias: disponibles > 0 ? disponibles : restantes, parcial: true, maxDias: restantes, transcurridos, disponibles });
   });
   detalle.sort((a, b) => a.fecha_inicio.localeCompare(b.fecha_inicio));
 
@@ -7697,7 +7701,7 @@ async function renderLiquidaciones() {
           pendientesDetalle: [p], dias: p.dias, montoBase: montoRenta,
           idsIncluidos: [p.id], registro: null, gastosListaPropietario: []
         };
-        totalPendienteGlobal += montoRenta;
+        totalPendienteGlobal += p.parcial ? (p.disponibles || 0) * (v.aliadoTarifaDia || 0) : montoRenta;   // en curso: solo cuentan los días ya corridos
 
         return `
         <div class="item-card" style="cursor:pointer" onclick="abrirDetalleLiquidacion('${p.id}')">
@@ -7705,14 +7709,14 @@ async function renderLiquidaciones() {
             <div class="item-titulo">${v.nombre} ${v.placa ? '('+v.placa+')' : ''} <span class="num-reserva">${p.num_reserva}</span></div>
             <div class="item-detalle">Aliado: <strong>${v.aliadoNombre || 'Sin definir'}</strong> · Cliente: <strong>${p.nombre}</strong></div>
             ${p.parcial
-              ? `<div class="item-detalle"><span style="color:var(--azul-info);font-weight:700">EN CURSO · liquidación parcial</span> · ${p.transcurridos} de ${p.periodos} día(s) corridos${p.liquidados > 0 ? ` · ya liquidados ${p.liquidados}` : ''} · Tarifa por día: <strong>${formatCOP(v.aliadoTarifaDia || 0)}</strong></div>
-                 <div style="font-size:0.7rem;color:var(--azul-info);margin-top:4px">Toca para liquidar los <strong>${p.dias}</strong> día(s) ya corridos (puedes cambiar los días) →</div>`
+              ? `<div class="item-detalle"><span style="color:var(--azul-info);font-weight:700">EN CURSO · liquidar en cualquier momento</span> · ${p.transcurridos} de ${p.periodos} día(s) corridos${p.liquidados > 0 ? ` · ya liquidados ${p.liquidados}` : ''} · Faltan por liquidar: <strong>${p.maxDias}</strong> día(s) · Tarifa por día: <strong>${formatCOP(v.aliadoTarifaDia || 0)}</strong></div>
+                 <div style="font-size:0.7rem;color:var(--azul-info);margin-top:4px">Toca para liquidar los días que quieras (corridos, todo el período o un número a tu elección) →</div>`
               : `<div class="item-detalle">${fmtFecha(p.fecha_inicio)} → ${fmtFecha(p.fecha_fin)} · <strong>${p.dias}</strong> día(s)${p.liquidados > 0 ? ` (restantes; ya liquidados ${p.liquidados})` : ''} · Tarifa por día: <strong>${formatCOP(v.aliadoTarifaDia || 0)}</strong></div>
                  <div style="font-size:0.7rem;color:var(--azul-info);margin-top:4px">Toca la tarjeta para liquidar esta renta →</div>`}
           </div>
           <div style="text-align:right">
             <div style="font-family:'Syne',sans-serif;font-weight:800;font-size:1.1rem;color:var(--dorado-suave)">${formatCOP(montoRenta)}</div>
-            <div style="font-size:0.7rem;color:var(--blanco-suave);margin-bottom:6px">por liquidar</div>
+            <div style="font-size:0.7rem;color:var(--blanco-suave);margin-bottom:6px">${p.parcial ? (p.disponibles > 0 ? 'corridos por liquidar' : 'propuesta (todo el período)') : 'por liquidar'}</div>
           </div>
         </div>`;
       }).join('');
@@ -8083,6 +8087,10 @@ WhatsApp: +57 310 743 6082`;
   mostrarToast('Correo reenviado con la información más reciente (incluyendo comprobantes)');
 }
 
+function fijarDiasRentaAliado(id, n) {
+  const inp = document.querySelector('.dl-renta-dias[data-id="' + id + '"]');
+  if (inp) { inp.value = n; recalcularMontoAliadoSeleccion(); }
+}
 function recalcularMontoAliadoSeleccion() {
   const ctx = liqDatosPeriodo[liqVehiculoModalActual];
   if (!ctx || !ctx.esAliadoPorRentas) return;
@@ -8135,7 +8143,11 @@ async function abrirDetalleLiquidacion(vehiculoId) {
           <input type="checkbox" class="dl-renta-check" data-id="${p.id}" data-dias="${p.dias}" checked onchange="recalcularMontoAliadoSeleccion()" style="width:auto">
           ${p.parcial
             ? `<span style="flex:1">${p.num_reserva} — ${p.nombre}: <strong style="color:var(--azul-info)">EN CURSO</strong> desde ${fmtFecha(p.fecha_inicio)}. Días a liquidar ahora (máx. ${p.maxDias}):</span>
-               <input type="number" class="dl-renta-dias" data-id="${p.id}" min="1" max="${p.maxDias}" step="1" value="${p.dias}" oninput="recalcularMontoAliadoSeleccion()" style="width:64px;text-align:center">`
+               <input type="number" class="dl-renta-dias" data-id="${p.id}" min="1" max="${p.maxDias}" step="1" value="${p.dias}" oninput="recalcularMontoAliadoSeleccion()" style="width:64px;text-align:center">
+               <span style="flex-basis:100%;display:flex;gap:6px;flex-wrap:wrap;margin-left:26px">
+                 ${p.disponibles > 0 ? `<button type="button" class="btn-dias-liq" onclick="fijarDiasRentaAliado('${p.id}',${p.disponibles})" style="padding:4px 10px;font-size:0.7rem">Días corridos (${p.disponibles})</button>` : ''}
+                 <button type="button" class="btn-dias-liq" onclick="fijarDiasRentaAliado('${p.id}',${p.maxDias})" style="padding:4px 10px;font-size:0.7rem">Todo lo que falta (${p.maxDias})</button>
+               </span>`
             : `<span>${p.num_reserva} — ${p.nombre}: ${fmtFecha(p.fecha_inicio)} → ${fmtFecha(p.fecha_fin)} (${p.dias} día(s))</span>`}
         </label>`).join('')
       : '<div style="font-size:0.75rem;color:var(--blanco-suave)">No hay rentas finalizadas pendientes por liquidar.</div>';
