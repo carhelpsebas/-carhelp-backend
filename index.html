@@ -1912,7 +1912,7 @@
       <strong id="ct-mes-label" style="min-width:170px;text-align:center;font-size:1rem"></strong>
       <button class="btn-secundario" onclick="ctCambiarMesCards(1)">▶</button>
       <span style="font-size:0.72rem;color:var(--blanco-suave)">Las tarjetas cuentan las rentas de este mes (por la fecha de la renta)</span>
-      <span style="font-size:0.62rem;color:var(--blanco-suave);margin-left:auto">Versión contable 10/12 21:10</span>
+      <span style="font-size:0.62rem;color:var(--blanco-suave);margin-left:auto">Versión contable 10/12 21:40</span>
     </div>
     <div class="stats-grid">
       <div class="stat-card" style="border-color:rgba(76,175,130,0.3)">
@@ -7196,28 +7196,39 @@ function renderResumenHoy() {
   const fm = n => (n < 0 ? '-' : '') + '$ ' + Math.abs(n).toLocaleString('es-CO');
   const chipCol = { ok: ['rgba(76,175,130,0.16)', 'var(--verde-ok)'], warn: ['rgba(201,168,76,0.18)', 'var(--dorado-suave)'], info: ['rgba(91,155,213,0.16)', 'var(--azul-info)'], mal: ['rgba(224,82,82,0.16)', 'var(--rojo-alerta)'], gris: ['rgba(255,255,255,0.08)', 'var(--blanco-suave)'] };
   const chip = (t, tipo) => { const c = chipCol[tipo] || chipCol.gris; return `<span style="display:inline-block;padding:2px 9px;border-radius:10px;font-size:0.66rem;font-weight:700;background:${c[0]};color:${c[1]}">${t}</span>`; };
-  const sep = 'border-top:1px solid rgba(255,255,255,0.14)';
-  const grupos = [
+    const grupos = [
     { k: 'aliado', t: 'Rentas de aliados', d: 'Lo cobrado NO es todo de Car Help: al aliado le corresponden los días × su tarifa' },
     { k: 'propietario', t: 'Rentas de vehículos de propietarios', d: 'Se liquida por ciclo al propietario' },
     { k: 'propio', t: 'Rentas de vehículos propios', d: 'Todo es utilidad de Car Help' },
     { k: 'otros', t: 'Otros ingresos, liquidaciones y gastos', d: '' },
   ];
+  const bd = 'border:1px solid rgba(255,255,255,0.18)';
+  const rotulo = { aliado: ['Pagado al aliado', 'Por liquidar al aliado (estimado)'], propietario: ['Pagado al propietario', 'Por liquidar al propietario (estimado)'], propio: ['Pagado', 'Por pagar (estimado)'], otros: ['Liquidación pagada', 'Por liquidar (estimado)'] };
+  const fila3 = (a, b, c, cc) => `<tr><td style="padding:7px 10px;${bd};font-size:0.74rem;font-weight:600;white-space:nowrap;vertical-align:top;width:26%">${a}</td><td style="padding:7px 10px;${bd};font-size:0.72rem;color:var(--blanco-suave);line-height:1.4;vertical-align:top">${b || ''}</td><td style="padding:7px 10px;${bd};text-align:right;white-space:nowrap;font-weight:700;vertical-align:top;width:20%;color:${cc}">${c}</td></tr>`;
   const lineasDe = (lista) => lista.map(f => {
     const u = f.ing - f.pago - (f.pagoProv || 0) - f.otros;
-    const gasto = f.grupo === 'otros' && f.otros > 0;
-    return `<tr>
-      <td style="padding:11px 8px;${sep};vertical-align:top">
-        <div style="font-weight:700;font-size:0.84rem">${f.titulo}</div>
+    const gr = rotulo[f.grupo] || rotulo.otros;
+    const gastos = f.gastosRenta || [];
+    const gastosSum = gastos.reduce((a, g) => a + g.valor, 0);
+    const otrosSueltos = f.otros - gastosSum;
+    let h = `<tr><td colspan="3" style="height:12px;border:0;padding:0"></td></tr>`;
+    h += `<tr><td colspan="3" style="padding:9px 10px;${bd};border-top:2px solid rgba(255,255,255,0.4);background:rgba(255,255,255,0.07)">
+        <div style="display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap;align-items:center"><span style="font-weight:800;font-size:0.86rem">${f.titulo}</span>${chip(f.chip || '', f.chipTipo)}</div>
         ${f.sub ? `<div style="font-size:0.72rem;color:var(--blanco-suave);margin-top:2px">${f.sub}</div>` : ''}
-        <div style="margin-top:6px;display:flex;gap:6px;flex-wrap:wrap;align-items:center">${f.grupo !== 'otros' ? `<span style="font-size:0.7rem;color:var(--blanco-suave)">${f.origen}</span>` : ''}${chip(f.chip || '', f.chipTipo)}</div>
-        ${f.grupo === 'aliado' || f.grupo === 'propietario' ? `<div style="font-size:0.68rem;color:var(--blanco-suave);margin-top:4px;line-height:1.35">${f.estado}</div>` : ''}
-        ${f.entregaCobrada > 0 ? `<div style="font-size:0.68rem;color:var(--blanco-suave);margin-top:4px;line-height:1.35">Cobrado: renta ${fm(f.rentaCobrada)} + entrega/recogida ${fm(f.entregaCobrada)} <span style="color:var(--verde-ok)">(la entrega es ingreso de Car Help, no del aliado)</span></div>` : ''}
-        ${(f.gastosRenta || []).map(g => `<div style="font-size:0.68rem;margin-top:4px;line-height:1.35;color:var(--rojo-alerta)">Gasto de esta renta: ${g.concepto}${g.notas ? ' (' + g.notas + ')' : ''} − ${fm(g.valor)}${g.asume ? ' · lo asume ' + g.asume : ''}</div>`).join('')}
-      </td>
-      <td style="padding:11px 8px;${sep};text-align:right;vertical-align:top;color:var(--verde-ok);white-space:nowrap">${f.ing ? fm(f.ing) : '—'}</td>
-      <td style="padding:11px 8px;${sep};text-align:right;vertical-align:top;white-space:nowrap"><span style="color:var(--rojo-alerta)">${f.pago ? '- ' + fm(f.pago) : (f.pagoProv || (f.gastosRenta || []).length ? '' : (gasto ? '- ' + fm(f.otros) : '—'))}</span>${f.pagoProv ? `<div style="font-size:0.68rem;color:var(--dorado-suave)">- ${fm(f.pagoProv)}<br>por liquidar (est.)</div>` : ''}${(f.gastosRenta || []).length ? `<div style="font-size:0.68rem;color:var(--rojo-alerta)">- ${fm((f.gastosRenta || []).reduce((a, g) => a + g.valor, 0))}<br>gasto de la renta</div>` : ''}</td>
-      <td style="padding:11px 8px;${sep};text-align:right;vertical-align:top;white-space:nowrap"><strong style="color:${u >= 0 ? 'var(--verde-ok)' : 'var(--rojo-alerta)'}">${fm(u)}</strong>${f.pagoProv ? '<div style="font-size:0.62rem;color:var(--dorado-suave)">estimado</div>' : ''}</td></tr>`;
+        ${f.grupo !== 'otros' && f.origen ? `<div style="font-size:0.7rem;color:var(--blanco-suave);margin-top:2px">${f.origen}</div>` : ''}</td></tr>`;
+    if (f.ing > 0) {
+      const det = f.entregaCobrada > 0
+        ? `Renta ${fm(f.rentaCobrada)} + entrega/recogida ${fm(f.entregaCobrada)}<br><span style="color:var(--verde-ok)">La entrega/recogida es ingreso de Car Help, no del aliado</span>`
+        : (f.grupo === 'otros' ? '' : 'Total de la renta');
+      h += fila3(f.grupo === 'otros' ? 'Ingreso' : 'Cobrado al cliente', det, fm(f.ing), 'var(--verde-ok)');
+    }
+    if (f.pago > 0) h += fila3(gr[0], f.grupo === 'otros' ? '' : f.estado, '- ' + fm(f.pago), 'var(--rojo-alerta)');
+    if (f.pagoProv > 0) h += fila3(gr[1], f.pago > 0 ? '' : f.estado, '- ' + fm(f.pagoProv), 'var(--dorado-suave)');
+    if (!(f.pago > 0) && !(f.pagoProv > 0) && (f.grupo === 'aliado' || f.grupo === 'propietario') && f.estado) h += fila3('Estado', f.estado, '', 'inherit');
+    gastos.forEach(g => { h += fila3('Gasto de la renta', `${g.concepto}${g.notas ? ' (' + g.notas + ')' : ''}${g.asume ? '<br>Lo asume: ' + g.asume : ''}`, '- ' + fm(g.valor), 'var(--rojo-alerta)'); });
+    if (otrosSueltos > 0) h += fila3(f.grupo === 'otros' ? 'Gasto' : 'Otros gastos', '', '- ' + fm(otrosSueltos), 'var(--rojo-alerta)');
+    if (f.grupo !== 'otros') h += `<tr style="background:rgba(255,255,255,0.05)"><td colspan="2" style="padding:8px 10px;${bd};font-weight:800;font-size:0.78rem">Utilidad de Car Help en esta renta${f.pagoProv ? ' <span style="font-weight:500;color:var(--dorado-suave);font-size:0.68rem">(estimada)</span>' : ''}</td><td style="padding:8px 10px;${bd};text-align:right;font-weight:800;white-space:nowrap;color:${u >= 0 ? 'var(--verde-ok)' : 'var(--rojo-alerta)'}">${fm(u)}</td></tr>`;
+    return h;
   }).join('');
   const visibles = filas.filter(f => f.ing > 0 || f.pago > 0 || f.pagoProv > 0 || f.otros > 0);
   const lineas = grupos.map(gr => {
@@ -7225,20 +7236,27 @@ function renderResumenHoy() {
     if (!lista.length) return '';
     const sub = lista.reduce((t, f) => ({ ing: t.ing + f.ing, pago: t.pago + f.pago + (f.pagoProv || 0), otros: t.otros + f.otros }), { ing: 0, pago: 0, otros: 0 });
     const subU = sub.ing - sub.pago - sub.otros;
-    return `<tr><td colspan="4" style="padding:14px 8px 6px;background:rgba(201,168,76,0.08);border-top:2px solid var(--dorado-suave)"><div style="font-weight:800;font-size:0.8rem;color:var(--dorado-suave);letter-spacing:.04em;text-transform:uppercase">${gr.t} <span style="font-weight:500;color:var(--blanco-suave);text-transform:none;letter-spacing:0">· ${lista.length}</span></div>${gr.d ? `<div style="font-size:0.68rem;color:var(--blanco-suave);margin-top:2px">${gr.d}</div>` : ''}</td></tr>`
+    return `<tr><td colspan="3" style="height:18px;border:0;padding:0"></td></tr>`
+      + `<tr><td colspan="3" style="padding:10px;background:rgba(201,168,76,0.12);border:2px solid var(--dorado-suave)"><div style="font-weight:800;font-size:0.82rem;color:var(--dorado-suave);letter-spacing:.04em;text-transform:uppercase">${gr.t} <span style="font-weight:500;color:var(--blanco-suave);text-transform:none;letter-spacing:0">· ${lista.length}</span></div>${gr.d ? `<div style="font-size:0.7rem;color:var(--blanco-suave);margin-top:2px">${gr.d}</div>` : ''}</td></tr>`
       + lineasDe(lista)
-      + `<tr style="background:rgba(255,255,255,0.04)"><td style="padding:8px;font-size:0.74rem;font-weight:700;border-top:1px solid rgba(255,255,255,0.14)">Subtotal ${gr.t.toLowerCase()}</td><td style="text-align:right;padding:8px;border-top:1px solid rgba(255,255,255,0.14);font-weight:700;color:var(--verde-ok)">${fm(sub.ing)}</td><td style="text-align:right;padding:8px;border-top:1px solid rgba(255,255,255,0.14);font-weight:700;color:var(--rojo-alerta)">${sub.pago + sub.otros ? '- ' + fm(sub.pago + sub.otros) : '—'}</td><td style="text-align:right;padding:8px;border-top:1px solid rgba(255,255,255,0.14);font-weight:800;color:${subU >= 0 ? 'var(--verde-ok)' : 'var(--rojo-alerta)'}">${fm(subU)}</td></tr>`;
+      + `<tr><td colspan="3" style="height:10px;border:0;padding:0"></td></tr>`
+      + `<tr style="background:rgba(201,168,76,0.08)"><td style="padding:7px 10px;${bd};font-size:0.74rem">Cobrado</td><td style="padding:7px 10px;${bd}"></td><td style="padding:7px 10px;${bd};text-align:right;font-weight:700;color:var(--verde-ok)">${fm(sub.ing)}</td></tr>`
+      + `<tr style="background:rgba(201,168,76,0.08)"><td style="padding:7px 10px;${bd};font-size:0.74rem">Aliado/propietario + gastos</td><td style="padding:7px 10px;${bd}"></td><td style="padding:7px 10px;${bd};text-align:right;font-weight:700;color:var(--rojo-alerta)">${sub.pago + sub.otros ? '- ' + fm(sub.pago + sub.otros) : '—'}</td></tr>`
+      + `<tr style="background:rgba(201,168,76,0.14)"><td colspan="2" style="padding:8px 10px;${bd};font-weight:800;font-size:0.78rem">Utilidad de Car Help · ${gr.t.toLowerCase()}</td><td style="padding:8px 10px;${bd};text-align:right;font-weight:800;color:${subU >= 0 ? 'var(--verde-ok)' : 'var(--rojo-alerta)'}">${fm(subU)}</td></tr>`;
   }).join('');
   const er = document.getElementById('ct-estado-resultados');
+  const tot3 = (a, v, c) => `<tr><td colspan="2" style="padding:9px 10px;${bd};font-weight:800">${a}</td><td style="padding:9px 10px;${bd};text-align:right;font-weight:800;white-space:nowrap;color:${c}">${v}</td></tr>`;
   if (er) er.innerHTML = `<div style="border:1px solid var(--borde);border-radius:10px;padding:12px;overflow-x:auto">
     <div style="font-weight:800;margin-bottom:8px">Estado de resultados de ${nombre} ${y}</div>
-    <table style="width:100%;border-collapse:collapse;font-size:0.8rem;min-width:560px"><thead><tr style="color:var(--blanco-suave);font-size:0.72rem"><th style="text-align:left;padding:4px 8px">Renta / concepto</th><th style="text-align:right;padding:4px 8px">Cobrado al cliente</th><th style="text-align:right;padding:4px 8px">Pago al aliado / propietario<br>o gasto</th><th style="text-align:right;padding:4px 8px">Utilidad<br>de Car Help</th></tr></thead>
-    <tbody>${lineas || '<tr><td colspan="4" style="padding:10px;color:var(--blanco-suave)">Sin movimientos este mes.</td></tr>'}
-    <tr style="font-weight:800;background:var(--gris-medio)"><td style="padding:8px">(+) Cobrado a clientes</td><td style="text-align:right;padding:8px">${fm(T.ing)}</td><td></td><td></td></tr>
-    <tr style="font-weight:800"><td style="padding:8px">(−) Pagado a aliados y propietarios</td><td></td><td style="text-align:right;padding:8px;color:var(--rojo-alerta)">- ${fm(T.pagado)}</td><td></td></tr>
-    ${T.prov ? `<tr style="font-weight:800"><td style="padding:8px">(−) Por liquidar a aliados (estimado)</td><td></td><td style="text-align:right;padding:8px;color:var(--dorado-suave)">- ${fm(T.prov)}</td><td></td></tr>` : ''}
-    <tr style="font-weight:800"><td style="padding:8px">(−) Otros gastos</td><td></td><td style="text-align:right;padding:8px;color:var(--rojo-alerta)">- ${fm(T.otros)}</td><td></td></tr>
-    <tr style="font-weight:800;background:var(--gris-medio)"><td style="padding:9px">(=) UTILIDAD DE CAR HELP</td><td></td><td></td><td style="text-align:right;padding:9px;color:${util >= 0 ? 'var(--verde-ok)' : 'var(--rojo-alerta)'}">${fm(util)}</td></tr>
+    <table style="width:100%;border-collapse:collapse;font-size:0.8rem;min-width:480px"><thead><tr style="color:var(--blanco-suave);font-size:0.72rem"><th style="text-align:left;padding:6px 10px;${bd}">Concepto</th><th style="text-align:left;padding:6px 10px;${bd}">Detalle</th><th style="text-align:right;padding:6px 10px;${bd}">Valor</th></tr></thead>
+    <tbody>${lineas || '<tr><td colspan="3" style="padding:10px;color:var(--blanco-suave)">Sin movimientos este mes.</td></tr>'}
+    <tr><td colspan="3" style="height:22px;border:0;padding:0"></td></tr>
+    <tr><td colspan="3" style="padding:9px 10px;border:2px solid var(--dorado-suave);font-weight:800;color:var(--dorado-suave);background:rgba(201,168,76,0.12)">RESUMEN DEL MES</td></tr>
+    ${tot3('(+) Cobrado a clientes', fm(T.ing), 'var(--verde-ok)')}
+    ${tot3('(−) Pagado a aliados y propietarios', '- ' + fm(T.pagado), 'var(--rojo-alerta)')}
+    ${T.prov ? tot3('(−) Por liquidar a aliados (estimado)', '- ' + fm(T.prov), 'var(--dorado-suave)') : ''}
+    ${tot3('(−) Otros gastos', '- ' + fm(T.otros), 'var(--rojo-alerta)')}
+    <tr style="background:var(--gris-medio)"><td colspan="2" style="padding:11px 10px;${bd};font-weight:800">(=) UTILIDAD DE CAR HELP</td><td style="padding:11px 10px;${bd};text-align:right;font-weight:800;white-space:nowrap;color:${util >= 0 ? 'var(--verde-ok)' : 'var(--rojo-alerta)'}">${fm(util)}</td></tr>
     </tbody></table></div>`;
   renderLibroContable();
 }
