@@ -1912,7 +1912,7 @@
       <strong id="ct-mes-label" style="min-width:170px;text-align:center;font-size:1rem"></strong>
       <button class="btn-secundario" onclick="ctCambiarMesCards(1)">▶</button>
       <span style="font-size:0.72rem;color:var(--blanco-suave)">Las tarjetas cuentan las rentas de este mes (por la fecha de la renta)</span>
-      <span style="font-size:0.62rem;color:var(--blanco-suave);margin-left:auto">Versión contable 10/12 20:50</span>
+      <span style="font-size:0.62rem;color:var(--blanco-suave);margin-left:auto">Versión contable 10/12 21:10</span>
     </div>
     <div class="stats-grid">
       <div class="stat-card" style="border-color:rgba(76,175,130,0.3)">
@@ -7212,9 +7212,11 @@ function renderResumenHoy() {
         ${f.sub ? `<div style="font-size:0.72rem;color:var(--blanco-suave);margin-top:2px">${f.sub}</div>` : ''}
         <div style="margin-top:6px;display:flex;gap:6px;flex-wrap:wrap;align-items:center">${f.grupo !== 'otros' ? `<span style="font-size:0.7rem;color:var(--blanco-suave)">${f.origen}</span>` : ''}${chip(f.chip || '', f.chipTipo)}</div>
         ${f.grupo === 'aliado' || f.grupo === 'propietario' ? `<div style="font-size:0.68rem;color:var(--blanco-suave);margin-top:4px;line-height:1.35">${f.estado}</div>` : ''}
+        ${f.entregaCobrada > 0 ? `<div style="font-size:0.68rem;color:var(--blanco-suave);margin-top:4px;line-height:1.35">Cobrado: renta ${fm(f.rentaCobrada)} + entrega/recogida ${fm(f.entregaCobrada)} <span style="color:var(--verde-ok)">(la entrega es ingreso de Car Help, no del aliado)</span></div>` : ''}
+        ${(f.gastosRenta || []).map(g => `<div style="font-size:0.68rem;margin-top:4px;line-height:1.35;color:var(--rojo-alerta)">Gasto de esta renta: ${g.concepto}${g.notas ? ' (' + g.notas + ')' : ''} − ${fm(g.valor)}${g.asume ? ' · lo asume ' + g.asume : ''}</div>`).join('')}
       </td>
       <td style="padding:11px 8px;${sep};text-align:right;vertical-align:top;color:var(--verde-ok);white-space:nowrap">${f.ing ? fm(f.ing) : '—'}</td>
-      <td style="padding:11px 8px;${sep};text-align:right;vertical-align:top;white-space:nowrap"><span style="color:var(--rojo-alerta)">${f.pago ? '- ' + fm(f.pago) : (f.pagoProv ? '' : (gasto ? '- ' + fm(f.otros) : '—'))}</span>${f.pagoProv ? `<div style="font-size:0.68rem;color:var(--dorado-suave)">- ${fm(f.pagoProv)}<br>por liquidar (est.)</div>` : ''}</td>
+      <td style="padding:11px 8px;${sep};text-align:right;vertical-align:top;white-space:nowrap"><span style="color:var(--rojo-alerta)">${f.pago ? '- ' + fm(f.pago) : (f.pagoProv || (f.gastosRenta || []).length ? '' : (gasto ? '- ' + fm(f.otros) : '—'))}</span>${f.pagoProv ? `<div style="font-size:0.68rem;color:var(--dorado-suave)">- ${fm(f.pagoProv)}<br>por liquidar (est.)</div>` : ''}${(f.gastosRenta || []).length ? `<div style="font-size:0.68rem;color:var(--rojo-alerta)">- ${fm((f.gastosRenta || []).reduce((a, g) => a + g.valor, 0))}<br>gasto de la renta</div>` : ''}</td>
       <td style="padding:11px 8px;${sep};text-align:right;vertical-align:top;white-space:nowrap"><strong style="color:${u >= 0 ? 'var(--verde-ok)' : 'var(--rojo-alerta)'}">${fm(u)}</strong>${f.pagoProv ? '<div style="font-size:0.62rem;color:var(--dorado-suave)">estimado</div>' : ''}</td></tr>`;
   }).join('');
   const visibles = filas.filter(f => f.ing > 0 || f.pago > 0 || f.pagoProv > 0 || f.otros > 0);
@@ -7373,7 +7375,7 @@ function ctConstruirFilas(enRango, soloPorFechaRenta) {
     if (l.movimiento_id) movLiqVinculados.add(l.movimiento_id);
   });
 
-  const filas = [];
+  const filas = [], filaPorOrden = {};
   Object.keys(porOrden).forEach(oid => {
     const r = reservas.find(x => x.id === oid), g = porOrden[oid], liq = liqPorOrden[oid];
     const fecha = (r && r.fecha_inicio) ? r.fecha_inicio : g.fechas.slice().sort()[0];
@@ -7404,10 +7406,19 @@ function ctConstruirFilas(enRango, soloPorFechaRenta) {
       else if (pct > 0) { pagoProv = Math.round(g.ing * pct / 100); estado = `Por liquidar al propietario (estimado): ${pct}% de lo cobrado`; chip = 'Por liquidar'; chipTipo = 'warn'; }
       else { estado = 'FALTA definir el porcentaje del propietario en el perfil del vehículo'; chip = 'Falta definir %'; chipTipo = 'mal'; }
     } else estado = 'Vehículo propio: todo es utilidad';
-    filas.push({ fecha, titulo: r ? `Renta ${r.num_reserva} · ${r.nombre || 'Cliente'}` : 'Renta', sub: r ? `${nomV(v)} · ${r.periodos || '?'} día(s) · ${fmtFecha(r.fecha_inicio)} → ${fmtFecha(r.fecha_fin)}` : '', origen, ing: g.ing, pago, pagoProv, prov: pagoProv > 0, otros: 0, estado, grupo, chip, chipTipo });
+    const entregaCobrada = r ? ((r.costoEntrega || 0) + (r.costoRecibido || 0)) : 0;
+    const filaRenta = { fecha, titulo: r ? `Renta ${r.num_reserva} · ${r.nombre || 'Cliente'}` : 'Renta', sub: r ? `${nomV(v)} · ${r.periodos || '?'} día(s) · ${fmtFecha(r.fecha_inicio)} → ${fmtFecha(r.fecha_fin)}` : '', origen, ing: g.ing, pago, pagoProv, prov: pagoProv > 0, otros: 0, estado, grupo, chip, chipTipo, entregaCobrada, rentaCobrada: g.ing - entregaCobrada, gastosRenta: [] };
+    filas.push(filaRenta); filaPorOrden[oid] = filaRenta;
+  });
+  // Gastos ligados a una renta (p. ej. el viaje de entrega): se restan en la utilidad de esa misma renta
+  const gastosLigados = new Set();
+  ctTodosMovs.filter(m => m.tipo === 'egreso' && m.categoria !== 'liquidacion' && m.orden_id && filaPorOrden[m.orden_id]).forEach(m => {
+    const f = filaPorOrden[m.orden_id];
+    f.otros += num(m.valor); f.gastosRenta.push({ concepto: m.concepto || m.categoria || 'Gasto', notas: m.notas || '', valor: num(m.valor), asume: m.asume || '' });
+    gastosLigados.add(m.id);
   });
   // Ingresos sin renta (tours, seguridad, manuales) y egresos que no son liquidaciones de una renta
-  ctTodosMovs.filter(m => enRango(m.fecha)).forEach(m => {
+  ctTodosMovs.filter(m => enRango(m.fecha) && !gastosLigados.has(m.id)).forEach(m => {
     const v = vehiculos.find(x => x.id === m.vehiculo_id);
     if (m.tipo === 'ingreso' && !m.orden_id) filas.push({ fecha: m.fecha, titulo: m.concepto || m.categoria, sub: m.notas || '', origen: m.categoria || '', ing: num(m.valor), pago: 0, prov: false, otros: 0, estado: 'Ingreso directo', grupo: 'otros', chip: 'Ingreso directo', chipTipo: 'ok' });
     else if (m.tipo === 'egreso' && m.categoria === 'liquidacion' && !movLiqVinculados.has(m.id)) filas.push({ fecha: m.fecha, titulo: m.concepto || 'Liquidación', sub: m.notas || '', origen: v ? nomV(v) : '', ing: 0, pago: num(m.valor), prov: false, otros: 0, estado: 'Liquidación pagada (período)', grupo: 'otros', chip: 'Liquidación pagada', chipTipo: 'info' });
@@ -7449,7 +7460,7 @@ function renderLibroContable() {
     const u = f.ing - f.pago - (f.pagoProv || 0) - f.otros;
     return `<tr style="background:${i % 2 ? 'rgba(255,255,255,0.02)' : 'transparent'}">
       <td style="padding:8px 10px;border-top:1px solid var(--borde);white-space:nowrap;vertical-align:top">${fmtFecha(f.fecha)}</td>
-      <td style="padding:8px 10px;border-top:1px solid var(--borde);min-width:230px"><strong>${f.titulo}</strong>${f.sub ? `<div style="font-size:0.72rem;color:var(--blanco-suave)">${f.sub}</div>` : ''}</td>
+      <td style="padding:8px 10px;border-top:1px solid var(--borde);min-width:230px"><strong>${f.titulo}</strong>${f.sub ? `<div style="font-size:0.72rem;color:var(--blanco-suave)">${f.sub}</div>` : ''}${f.entregaCobrada > 0 ? `<div style="font-size:0.7rem;color:var(--blanco-suave)">Incluye entrega/recogida cobrada: ${fm(f.entregaCobrada)}</div>` : ''}${(f.gastosRenta || []).map(g => `<div style="font-size:0.7rem;color:var(--rojo-alerta)">Gasto de esta renta: ${g.concepto}${g.notas ? ' (' + g.notas + ')' : ''} − ${fm(g.valor)}</div>`).join('')}</td>
       <td style="padding:8px 10px;border-top:1px solid var(--borde);font-size:0.76rem;vertical-align:top">${f.origen}</td>
       <td ${td}><span style="color:var(--verde-ok)">${fm(f.ing)}</span></td>
       <td ${td}><span style="color:var(--rojo-alerta)">${fm(f.pago)}</span>${f.pagoProv ? `<div style="font-size:0.68rem;color:var(--dorado-suave)">+ ${fm(f.pagoProv)} por liquidar (est.)</div>` : ''}</td>
