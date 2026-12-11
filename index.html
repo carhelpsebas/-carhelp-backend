@@ -1912,7 +1912,7 @@
       <strong id="ct-mes-label" style="min-width:170px;text-align:center;font-size:1rem"></strong>
       <button class="btn-secundario" onclick="ctCambiarMesCards(1)">▶</button>
       <span style="font-size:0.72rem;color:var(--blanco-suave)">Las tarjetas cuentan las rentas de este mes (por la fecha de la renta)</span>
-      <span style="font-size:0.62rem;color:var(--blanco-suave);margin-left:auto">Versión contable 10/12 19:45</span>
+      <span style="font-size:0.62rem;color:var(--blanco-suave);margin-left:auto">Versión contable 10/12 19:55</span>
     </div>
     <div class="stats-grid">
       <div class="stat-card" style="border-color:rgba(76,175,130,0.3)">
@@ -8146,22 +8146,32 @@ async function abrirDetalleLiquidacion(vehiculoId) {
   if (esAliadoPorRentas) {
     const tarifaDia = v.aliadoTarifaDia || 0;
     const listaRentasHtml = (pendientesDetalle && pendientesDetalle.length > 0)
-      ? pendientesDetalle.map(p => `
+      ? pendientesDetalle.map(p => p.parcial ? `
+        <div style="background:var(--gris-oscuro);border:1px solid var(--borde);border-radius:8px;padding:10px 12px;margin-bottom:8px;font-size:0.78rem">
+          <label style="display:flex;align-items:flex-start;gap:8px;cursor:pointer">
+            <input type="checkbox" class="dl-renta-check" data-id="${p.id}" data-dias="${p.dias}" checked onchange="recalcularMontoAliadoSeleccion()" style="width:auto;margin-top:3px">
+            <span><strong>${p.num_reserva}</strong> — ${p.nombre}<br>
+              <span style="color:var(--azul-info);font-weight:700">EN CURSO</span> · desde ${fmtFecha(p.fecha_inicio)} hasta ${fmtFecha(p.fecha_fin)}<br>
+              <span style="color:var(--blanco-suave)">Días corridos: <strong>${p.transcurridos}</strong> de ${p.periodos}${p.liquidados > 0 ? ` · ya liquidados: ${p.liquidados}` : ''} · Faltan por liquidar: <strong>${p.maxDias}</strong></span></span>
+          </label>
+          <div style="margin:10px 0 0 24px">
+            <div style="font-size:0.72rem;color:var(--dorado-suave);margin-bottom:6px">¿Cuántos días quieres liquidar ahora? (de 1 hasta ${p.maxDias})</div>
+            <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap">
+              <input type="number" class="dl-renta-dias" data-id="${p.id}" min="1" max="${p.maxDias}" step="1" value="${p.dias}" oninput="recalcularMontoAliadoSeleccion()" style="width:80px;text-align:center;font-size:1rem;font-weight:700">
+              <span style="color:var(--blanco-suave)">día(s)</span>
+              ${p.disponibles > 0 ? `<button type="button" class="btn-dias-liq" onclick="fijarDiasRentaAliado('${p.id}',${p.disponibles})" style="padding:7px 12px;font-size:0.74rem">Solo los corridos (${p.disponibles})</button>` : ''}
+              <button type="button" class="btn-dias-liq" onclick="fijarDiasRentaAliado('${p.id}',${p.maxDias})" style="padding:7px 12px;font-size:0.74rem">Liquidar todo el período (${p.maxDias} días · ${formatCOP(p.maxDias * tarifaDia)})</button>
+            </div>
+          </div>
+        </div>` : `
         <label style="display:flex;align-items:center;gap:8px;background:var(--gris-oscuro);border:1px solid var(--borde);border-radius:8px;padding:8px 10px;margin-bottom:6px;font-size:0.78rem;cursor:pointer">
           <input type="checkbox" class="dl-renta-check" data-id="${p.id}" data-dias="${p.dias}" checked onchange="recalcularMontoAliadoSeleccion()" style="width:auto">
-          ${p.parcial
-            ? `<span style="flex:1">${p.num_reserva} — ${p.nombre}: <strong style="color:var(--azul-info)">EN CURSO</strong> desde ${fmtFecha(p.fecha_inicio)}. Días a liquidar ahora (máx. ${p.maxDias}):</span>
-               <input type="number" class="dl-renta-dias" data-id="${p.id}" min="1" max="${p.maxDias}" step="1" value="${p.dias}" oninput="recalcularMontoAliadoSeleccion()" style="width:64px;text-align:center">
-               <span style="flex-basis:100%;display:flex;gap:6px;flex-wrap:wrap;margin-left:26px">
-                 ${p.disponibles > 0 ? `<button type="button" class="btn-dias-liq" onclick="fijarDiasRentaAliado('${p.id}',${p.disponibles})" style="padding:4px 10px;font-size:0.7rem">Días corridos (${p.disponibles})</button>` : ''}
-                 <button type="button" class="btn-dias-liq" onclick="fijarDiasRentaAliado('${p.id}',${p.maxDias})" style="padding:4px 10px;font-size:0.7rem">Todo lo que falta (${p.maxDias})</button>
-               </span>`
-            : `<span>${p.num_reserva} — ${p.nombre}: ${fmtFecha(p.fecha_inicio)} → ${fmtFecha(p.fecha_fin)} (${p.dias} día(s))</span>`}
+          <span>${p.num_reserva} — ${p.nombre}: ${fmtFecha(p.fecha_inicio)} → ${fmtFecha(p.fecha_fin)} (${p.dias} día(s))</span>
         </label>`).join('')
       : '<div style="font-size:0.75rem;color:var(--blanco-suave)">No hay rentas finalizadas pendientes por liquidar.</div>';
     document.getElementById('dl-resumen').innerHTML =
       `Aliado: <strong>${v.aliadoNombre || 'Sin definir'}</strong> · Tarifa por día: <strong>${formatCOP(tarifaDia)}</strong><br>
-       <div style="margin:8px 0 4px;font-size:0.72rem;color:var(--azul-info)">Desmarca las rentas que NO quieras incluir en esta liquidación:</div>
+       <div style="margin:8px 0 4px;font-size:0.72rem;color:var(--azul-info)">Marca las rentas que quieres incluir en esta liquidación (puedes liquidar los días que quieras, incluso todo el período):</div>
        <div id="dl-rentas-checklist">${listaRentasHtml}</div>
        <div style="margin-top:8px" id="dl-valor-base-aliado">Valor base calculado: <strong>${formatCOP(montoBase)}</strong></div>`;
   } else {
