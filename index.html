@@ -528,6 +528,23 @@
     transition: border-color 0.2s;
   }
   .item-card:hover { border-color: var(--dorado); }
+
+  /* Reservas: identificación rápida por estado (semáforo) */
+  .item-card.rs{border-left:6px solid var(--rc);position:relative}
+  .item-card.rs-act{border-color:var(--rc);background:linear-gradient(90deg,color-mix(in srgb,var(--rc) 13%,var(--gris-oscuro)),var(--gris-oscuro) 55%);animation:rsGlow 2.4s ease-in-out infinite}
+  .item-card.rs-conf{background:linear-gradient(90deg,color-mix(in srgb,var(--rc) 8%,var(--gris-oscuro)),var(--gris-oscuro) 45%)}
+  .item-card.rs-fin{opacity:.62}
+  .item-card.rs-fin:hover{opacity:1}
+  @keyframes rsGlow{0%,100%{box-shadow:0 0 0 1px var(--rc),0 0 10px 0 color-mix(in srgb,var(--rc) 35%,transparent)}50%{box-shadow:0 0 0 1px var(--rc),0 0 22px 3px color-mix(in srgb,var(--rc) 55%,transparent)}}
+  .rs-tag{display:inline-flex;align-items:center;gap:7px;font-size:0.68rem;font-weight:800;letter-spacing:.06em;text-transform:uppercase;color:var(--rc);margin-bottom:2px}
+  .rs-tag i{width:10px;height:10px;border-radius:50%;background:var(--rc);box-shadow:0 0 9px 2px var(--rc);display:block}
+  .rs-act .rs-tag i{animation:erlat 1.4s ease-in-out infinite}
+  .rs-tag span{font-weight:600;letter-spacing:.02em;text-transform:none;color:var(--blanco-suave)}
+  .rs-filtros{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:12px}
+  .rs-filtro{display:inline-flex;align-items:center;gap:7px;background:var(--gris-oscuro);border:1px solid var(--borde);border-radius:18px;padding:6px 13px;font-family:inherit;font-size:0.76rem;font-weight:700;color:var(--blanco-suave);cursor:pointer}
+  .rs-filtro i{width:9px;height:9px;border-radius:50%;background:var(--rc);display:block}
+  .rs-filtro b{color:#fff}
+  .rs-filtro.on{border-color:var(--rc);color:#fff;background:color-mix(in srgb,var(--rc) 16%,var(--gris-oscuro))}
   .item-info { display: flex; flex-direction: column; gap: 3px; }
   .item-titulo { font-family: var(--font-display); font-weight: 700; font-size: 0.95rem; }
   .item-detalle { font-size: 0.74rem; color: var(--blanco-suave); }
@@ -1219,6 +1236,7 @@
         </div>
       </div>
       <div class="panel-body">
+        <div class="rs-filtros" id="reservas-filtros"></div>
         <div class="lista-cards" id="lista-reservas">
           <div class="estado-vacio"><div class="icono-grande"></div><p>Aún no hay reservas registradas.</p></div>
         </div>
@@ -1912,7 +1930,7 @@
       <strong id="ct-mes-label" style="min-width:170px;text-align:center;font-size:1rem"></strong>
       <button class="btn-secundario" onclick="ctCambiarMesCards(1)">▶</button>
       <span style="font-size:0.72rem;color:var(--blanco-suave)">Las tarjetas cuentan las rentas de este mes (por la fecha de la renta)</span>
-      <span style="font-size:0.62rem;color:var(--blanco-suave);margin-left:auto">Versión contable 10/12 21:40</span>
+      <span style="font-size:0.62rem;color:var(--blanco-suave);margin-left:auto">Versión contable 11/12 15:40</span>
     </div>
     <div class="stats-grid">
       <div class="stat-card" style="border-color:rgba(76,175,130,0.3)">
@@ -5321,16 +5339,46 @@ async function guardarValoresReserva() {
   mostrarToast('Valores actualizados: ' + r.num_reserva);
 }
 
+let filtroReservas = 'todas';
+function setFiltroReservas(f) { filtroReservas = f; renderReservas(); }
+function infoSemaforoReserva(r) {
+  const hoy = soloFecha(new Date());
+  if (r.estado === 'entregado') {
+    const horas = horasHastaVencer(r);
+    const total = r.periodos || Math.max(1, diasEntre(r.fecha_inicio, r.fecha_fin));
+    const dia = Math.min(total, Math.max(1, diasEntre(r.fecha_inicio, hoy) + 1));
+    let col = '#3ddc84', txt = 'EN CURSO', det = `día ${dia} de ${total}`;
+    if (horas != null && horas < 0) { col = '#ff4d4d'; txt = 'VENCIDA · sin devolver'; det = `debía devolverse hace ${Math.abs(Math.round(horas))}h`; }
+    else if (horas != null && horas <= 24) { col = '#ffb020'; txt = 'EN CURSO · devuelve pronto'; det = `${det} · vence en ${Math.max(0, Math.round(horas))}h`; }
+    else if (r.fecha_fin) { const d = diasEntre(hoy, r.fecha_fin); det += d > 0 ? ` · faltan ${d} día${d === 1 ? '' : 's'}` : ''; }
+    return { cls: 'rs rs-act', col, txt, det, grupo: 'encurso' };
+  }
+  if (r.estado === 'confirmada') {
+    let det = '';
+    if (r.fecha_inicio) { const d = diasEntre(hoy, r.fecha_inicio); det = d > 0 ? `entrega en ${d} día${d === 1 ? '' : 's'}` : (d === 0 ? 'se entrega hoy' : `debió entregarse hace ${-d} día${d === -1 ? '' : 's'}`); }
+    return { cls: 'rs rs-conf', col: '#ffc83d', txt: 'POR ENTREGAR', det, grupo: 'porentregar' };
+  }
+  if (r.estado === 'finalizada') return { cls: 'rs rs-fin', col: '#9fd4ff', txt: 'FINALIZADA', det: '', grupo: 'finalizadas' };
+  return { cls: 'rs rs-conf', col: '#ff4d4d', txt: 'PENDIENTE', det: 'falta confirmar', grupo: 'porentregar' };
+}
 function renderReservas() {
   const cont = document.getElementById('lista-reservas');
-  document.getElementById('reservas-count').textContent = `${reservas.length} reserva(s)`;
+  const infos = reservas.map(infoSemaforoReserva);
+  const cuenta = g => infos.filter(i => i.grupo === g).length;
+  const fl = document.getElementById('reservas-filtros');
+  if (fl) fl.innerHTML = [['todas', 'Todas', '#D6BA4B', reservas.length], ['encurso', 'En curso', '#3ddc84', cuenta('encurso')], ['porentregar', 'Por entregar', '#ffc83d', cuenta('porentregar')], ['finalizadas', 'Finalizadas', '#9fd4ff', cuenta('finalizadas')]]
+    .map(([k, t, c, n]) => `<button type="button" class="rs-filtro${filtroReservas === k ? ' on' : ''}" style="--rc:${c}" onclick="setFiltroReservas('${k}')"><i></i>${t} <b>${n}</b></button>`).join('');
+  document.getElementById('reservas-count').textContent = `${reservas.length} reserva(s) · ${cuenta('encurso')} en curso`;
   if (reservas.length === 0) {
     cont.innerHTML = `<div class="estado-vacio"><div class="icono-grande"></div><p>Aún no hay reservas registradas.</p></div>`;
     return;
   }
-  cont.innerHTML = reservas.map(r => `
-    <div class="item-card">
+  const lista = reservas.map((r, i) => [r, infos[i]]).filter(([r, inf]) => filtroReservas === 'todas' || inf.grupo === filtroReservas);
+  if (!lista.length) { cont.innerHTML = `<div class="estado-vacio"><p>No hay reservas en esta categoría.</p></div>`; cargarEstadosFirma(); return; }
+  cont.innerHTML = lista.map(([r, inf]) => `
+    <div class="item-card ${inf.cls}" style="--rc:${inf.col}">
       <div class="item-info">
+        <div class="rs-tag"><i></i>${inf.txt}${inf.det ? ` <span>· ${inf.det}</span>` : ''}</div>
         <div class="item-titulo">${r.nombre} <span class="num-reserva">${r.num_reserva}</span> ${badgeVencimiento(r)}${!r.id ? ` <span style="background:rgba(224,82,82,0.2);color:var(--rojo-alerta);font-size:0.68rem;font-weight:700;padding:3px 9px;border-radius:20px">No guardada en Supabase</span>` : ''}</div>
         <div class="item-detalle"><strong>${r.vehiculo}</strong> · ${r.tipo_doc} ${r.num_doc} · ${r.celular}</div>
         <div class="item-detalle">Entrega: ${fmtFechaHora(r.fecha_inicio, r.hora_inicio)} → Devolución: ${fmtFechaHora(r.fecha_fin, r.hora_fin)} · Total: <strong>${formatCOP(r.total)}</strong>${r.abono ? ` · Abono: ${formatCOP(r.abono)} · Saldo: ${formatCOP(r.saldoPendiente != null ? r.saldoPendiente : Math.max(r.total - r.abono, 0))}` : ''}${(r.costoEntrega || r.costoRecibido) ? ` · Entrega/recibido: ${formatCOP((r.costoEntrega||0)+(r.costoRecibido||0))}` : ''}</div>
