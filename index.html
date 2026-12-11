@@ -1912,7 +1912,7 @@
       <strong id="ct-mes-label" style="min-width:170px;text-align:center;font-size:1rem"></strong>
       <button class="btn-secundario" onclick="ctCambiarMesCards(1)">▶</button>
       <span style="font-size:0.72rem;color:var(--blanco-suave)">Las tarjetas cuentan las rentas de este mes (por la fecha de la renta)</span>
-      <span style="font-size:0.62rem;color:var(--blanco-suave);margin-left:auto">Versión contable 10/12 19:55</span>
+      <span style="font-size:0.62rem;color:var(--blanco-suave);margin-left:auto">Versión contable 10/12 20:10</span>
     </div>
     <div class="stats-grid">
       <div class="stat-card" style="border-color:rgba(76,175,130,0.3)">
@@ -7116,6 +7116,8 @@ ${fotosSubidas.map(f => `${f.label}: ${f.url}`).join('\n')}
 let movimientosContables = [];
 
 async function abrirContabilidad() {
+  // Si la app aún está cargando reservas y vehículos (p. ej. justo después de recargar), esperar: sin ellos las rentas salen como "Propio"
+  for (let i = 0; cargandoDatos && i < 120; i++) await new Promise(r => setTimeout(r, 250));
   // Poblar fecha por defecto y rango de filtro (mes actual)
   const hoy = soloFecha(new Date());
   const inicioMes = soloFecha(new Date(new Date().getFullYear(), new Date().getMonth(), 1));
@@ -7818,6 +7820,7 @@ async function renderLiquidaciones() {
   document.getElementById('ct-pendiente-liquidar').textContent = formatCOP(totalPendienteGlobal);
   liqPendienteGlobal = totalPendienteGlobal;
   renderLibroContable();
+  try { renderResumenHoy(); } catch (e) {}   // refrescar las tarjetas y el estado de resultados con los datos ya completos
 }
 
 // ── Liquidaciones ya realizadas: siempre visibles para editar, adjuntar pagos y reenviar ──
@@ -10907,7 +10910,7 @@ async function actualizarRentasEnCurso() {
       renderTodo();
       // Si el usuario ya está en Contabilidad, rearmar las liquidaciones con los datos recién cargados
       const ctl = document.getElementById('ct-liquidaciones');
-      if (ctl && ctl.offsetParent !== null) renderLiquidaciones();
+      if (ctl && ctl.offsetParent !== null) { try { renderResumenHoy(); } catch (e) {} renderLiquidaciones(); }
       actualizarRentasEnCurso();
       cargarClientes();
     }
