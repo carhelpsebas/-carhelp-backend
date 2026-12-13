@@ -1277,6 +1277,7 @@
         </div>
       </div>
       <div class="panel-body">
+        <div class="rs-filtros" id="veh-filtros-proc"></div>
         <div class="tabla-wrap">
           <table>
             <thead>
@@ -1966,7 +1967,7 @@
       <strong id="ct-mes-label" style="min-width:170px;text-align:center;font-size:1rem"></strong>
       <button class="btn-secundario" onclick="ctCambiarMesCards(1)">▶</button>
       <span style="font-size:0.72rem;color:var(--blanco-suave)">Las tarjetas cuentan las rentas de este mes (por la fecha de la renta)</span>
-      <span style="font-size:0.62rem;color:var(--blanco-suave);margin-left:auto">Versión contable 13/12 14:10</span>
+      <span style="font-size:0.62rem;color:var(--blanco-suave);margin-left:auto">Versión contable 13/12 14:30</span>
     </div>
     <div class="stats-grid">
       <div class="stat-card" style="border-color:rgba(76,175,130,0.3)">
@@ -4064,15 +4065,26 @@ function actualizarTarifaDesdeVehiculo() {
   }
 }
 
+let vehFiltroProc = 'todos';
+function vehFiltrarProc(f) { vehFiltroProc = f; renderTablaVehiculos(); }
+const vehProc = v => v.procedencia || (v.esSubalquiler ? 'propietario' : 'propio');
 function renderTablaVehiculos() {
   const tbody = document.getElementById('tabla-vehiculos');
+  const flt = document.getElementById('veh-filtros-proc');
+  if (flt) flt.innerHTML = [['todos', 'Todos', '#D6BA4B'], ['propio', 'Propios', '#9fd4ff'], ['aliado', 'Aliados', '#3ddc84'], ['propietario', 'Inversionistas', '#ffc83d']]
+    .map(([k, t, c]) => `<button type="button" class="rs-filtro${vehFiltroProc === k ? ' on' : ''}" style="--rc:${c}" onclick="vehFiltrarProc('${k}')"><i></i>${t} <b>${k === 'todos' ? vehiculos.length : vehiculos.filter(v => vehProc(v) === k).length}</b></button>`).join('');
+  const lista = vehFiltroProc === 'todos' ? vehiculos : vehiculos.filter(v => vehProc(v) === vehFiltroProc);
+  if (vehiculos.length > 0 && lista.length === 0) {
+    tbody.innerHTML = `<tr><td colspan="7"><div class="estado-vacio"><p>No hay vehículos en esta categoría.</p></div></td></tr>`;
+    return;
+  }
   if (vehiculos.length === 0) {
     tbody.innerHTML = `<tr><td colspan="7"><div class="estado-vacio"><div class="icono-grande"></div><p>No hay vehículos registrados.</p></div></td></tr>`;
     return;
   }
   const estadoLabel = { disponible: 'Disponible', no_disponible: 'No disponible', mantenimiento: 'Mantenimiento' };
   const combLabel = { gasolina:'Gasolina', diesel:'Diésel', hibrido:'Híbrido', electrico:'Eléctrico', gas:'Gas' };
-  tbody.innerHTML = vehiculos.map(v => {
+  tbody.innerHTML = lista.map(v => {
     const foto = (v.fotos && v.fotos[0]) ? v.fotos[0] : null;
     const thumb = foto
       ? `<img src="${foto}" style="width:40px;height:40px;border-radius:6px;object-fit:cover">`
@@ -4082,8 +4094,9 @@ function renderTablaVehiculos() {
       <td>${thumb}</td>
       <td>
         <strong>${v.nombre}</strong>${v.anio ? ' · ' + v.anio : ''}
-        ${v.procedencia === 'propietario' ? '<br><span class="estado-pill" style="background:rgba(91,155,213,0.15);color:var(--azul-info)">Propietario</span>' : ''}
-        ${v.procedencia === 'aliado' ? '<br><span class="estado-pill" style="background:rgba(201,168,76,0.15);color:var(--dorado-suave)">Aliado</span>' : ''}
+        ${v.procedencia === 'propietario' ? `<br><span class="estado-pill" style="background:rgba(255,200,61,0.15);color:#ffc83d">Inversionista</span>${v.propietarioNombre ? ' <span style="font-size:0.7rem;color:var(--blanco-suave)">' + v.propietarioNombre + '</span>' : ''}` : ''}
+        ${v.procedencia === 'aliado' ? `<br><span class="estado-pill" style="background:rgba(61,220,132,0.15);color:#3ddc84">Aliado</span>${v.aliadoNombre ? ' <span style="font-size:0.7rem;color:var(--blanco-suave)">' + v.aliadoNombre + '</span>' : ''}` : ''}
+        ${vehProc(v) === 'propio' ? '<br><span class="estado-pill" style="background:rgba(159,212,255,0.15);color:#9fd4ff">Propio</span>' : ''}
       </td>
       <td>${v.categoria || '—'}<br><span style="font-size:0.7rem;color:var(--blanco-suave)">${combLabel[v.combustible_tipo] || ''}</span></td>
       <td>${v.placa || '—'}</td>
