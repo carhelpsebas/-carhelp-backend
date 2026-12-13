@@ -1134,13 +1134,19 @@
         <div class="info-banner" id="info-periodo">
           Selecciona fecha y hora de entrega y devolución. El sistema calculará automáticamente los períodos de 24h y horas adicionales.
         </div>
-        <div class="campo" id="r-cobro-horas-extra-wrap" style="display:none">
-          <label>¿Cómo cobrar las horas de más?</label>
-          <select id="r_cobro_horas_extra" onchange="calcularPeriodo()">
+        <div class="campo" id="r-cobro-horas-extra-wrap" style="display:none;border:1px solid var(--dorado);border-radius:12px;padding:12px 14px;background:rgba(201,168,76,0.06)">
+          <label id="r-cobro-titulo" style="font-weight:800;color:var(--dorado)">Se pasa de las 24 h: ¿cómo cobrar el tiempo de más?</label>
+          <div id="r-cobro-opciones" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:8px;margin-top:8px"></div>
+          <select id="r_cobro_horas_extra" style="display:none" onchange="calcularPeriodo()">
             <option value="dia_completo">Cobrar el día completo adicional</option>
-            <option value="por_hora">Cobrar solo las horas de más (según tarifa por hora del vehículo)</option>
-            <option value="cortesia">No cobrar las horas de más (cortesía)</option>
+            <option value="por_hora">Cobrar solo las horas de más</option>
+            <option value="valor_manual">Cobrar otro valor</option>
+            <option value="cortesia">No cobrar (bonificación)</option>
           </select>
+          <div id="r-cobro-extra-input" style="display:none;margin-top:10px">
+            <label id="r-cobro-extra-label" style="font-size:0.78rem">Valor por hora (COP)</label>
+            <input type="number" id="r_cobro_extra_valor" placeholder="Ej: 30000" min="0" oninput="calcularPeriodo()">
+          </div>
         </div>
 
         <hr class="divider">
@@ -1969,7 +1975,7 @@
       <strong id="ct-mes-label" style="min-width:170px;text-align:center;font-size:1rem"></strong>
       <button class="btn-secundario" onclick="ctCambiarMesCards(1)">▶</button>
       <span style="font-size:0.72rem;color:var(--blanco-suave)">Las tarjetas cuentan las rentas de este mes (por la fecha de la renta)</span>
-      <span style="font-size:0.62rem;color:var(--blanco-suave);margin-left:auto">Versión contable 13/12 14:50</span>
+      <span style="font-size:0.62rem;color:var(--blanco-suave);margin-left:auto">Versión contable 13/12 15:20</span>
     </div>
     <div class="stats-grid">
       <div class="stat-card" style="border-color:rgba(76,175,130,0.3)">
@@ -3385,6 +3391,9 @@ async function cargarDatos() {
         cobroAdicional: o.cobro_adicional || 0,
         ciudadesDestino: o.ciudad_destino ? o.ciudad_destino.split(',').map(s => s.trim()).filter(Boolean) : [],
         periodos: periodoCalc.periodosFacturables,
+        horasExtra: periodoCalc.horasExtra,
+        cobroExtra: periodoCalc.cobroExtra,
+        valorHorasExtra: ((o.cobro_horas_extra_modo === 'por_hora' || o.cobro_horas_extra_modo === 'valor_manual') ? Math.max((o.tarifa_diaria || 0) - (o.descuento_horas_extra || 0), 0) : 0),
         total: totalCalc,
         saldoPendiente: Math.max(totalCalc - (o.abono || 0), 0),
         notas: o.notas || '',
@@ -3698,6 +3707,19 @@ async function reenviarCorreoHistorial(id) {
   const ok = await enviarCorreoDirecto(c.para, c.asunto, c.cuerpo, c.tipo, c.num_reserva);
   mostrarToast(ok ? 'Correo reenviado a ' + c.para : 'No se pudo reenviar', ok ? undefined : '#E05252');
   if (ok && correosVista.ctx) { try { correosVista.rows = await consultarCorreos(correosVista.ctx); correosPintar(); } catch (e) {} }
+}
+
+function txtHorasExtra(h) {
+  const min = Math.round((h || 0) * 60);
+  const hh = Math.floor(min / 60), mm = min % 60;
+  return (hh ? hh + ' h' : '') + (hh && mm ? ' ' : '') + (mm ? mm + ' min' : (hh ? '' : '0 min'));
+}
+function elegirCobroHoras(m) {
+  document.getElementById('r_cobro_horas_extra').value = m;
+  const inp = document.getElementById('r_cobro_extra_valor');
+  const veh = vehiculos.find(v => v.id === document.getElementById('r_vehiculo').value);
+  inp.value = (m === 'por_hora' && veh && veh.valorHoraAdicional > 0) ? veh.valorHoraAdicional : '';
+  calcularPeriodo();
 }
 
 /* ════════════════════════════════════════════
@@ -4784,27 +4806,46 @@ function calcularPeriodo() {
   let valorHorasExtra = 0;
   let descuentoHorasExtra = 0;
 
+  let avisoCobroHoras = '';
   if (cobroExtra) {
     wrapCobroHoras.style.display = 'block';
     const vehSel = vehiculos.find(v => v.id === document.getElementById('r_vehiculo').value);
-    const tieneValorHora = vehSel && vehSel.valorHoraAdicional > 0;
-    // Si el vehículo no tiene tarifa por hora configurada, solo se puede cobrar el día completo
-    selCobroHoras.querySelector('option[value="por_hora"]').disabled = !tieneValorHora;
-    if (!tieneValorHora && selCobroHoras.value === 'por_hora') selCobroHoras.value = 'dia_completo';
+    const vh = (vehSel && vehSel.valorHoraAdicional > 0) ? vehSel.valorHoraAdicional : 0;
     cobroHorasModo = selCobroHoras.value;
+    const inpExtra = document.getElementById('r_cobro_extra_valor');
+    const inVal = parseFloat(inpExtra.value) || 0;
+    const horasRedondeadas = Math.ceil(horasExtra);
 
-    if (cobroHorasModo === 'por_hora' && tieneValorHora) {
-      const horasRedondeadas = Math.ceil(horasExtra);
-      valorHorasExtra = horasRedondeadas * vehSel.valorHoraAdicional;
-      // Se cobra el período completo de 24h ya incluido + solo las horas de más, en vez de un día entero adicional
+    if (cobroHorasModo === 'por_hora') {
+      const vHora = inVal || vh;
+      valorHorasExtra = Math.min(horasRedondeadas * vHora, tarifa);   // nunca más que un día completo
       descuentoHorasExtra = Math.max(tarifa - valorHorasExtra, 0);
       totalAjustadoHoras = total - descuentoHorasExtra;
+      if (!vHora) avisoCobroHoras = 'Escribe el valor por hora para calcular el cobro.';
+    } else if (cobroHorasModo === 'valor_manual') {
+      valorHorasExtra = Math.min(inVal, tarifa);
+      descuentoHorasExtra = Math.max(tarifa - valorHorasExtra, 0);
+      totalAjustadoHoras = total - descuentoHorasExtra;
+      if (!inVal) avisoCobroHoras = 'Escribe el valor a cobrar por el tiempo de más.';
+      else if (inVal > tarifa) avisoCobroHoras = 'El valor se limitó al de un día completo (' + formatCOP(tarifa) + ').';
     } else if (cobroHorasModo === 'cortesia') {
       // No se cobra nada por las horas de más: se descuenta el período extra completo
       valorHorasExtra = 0;
       descuentoHorasExtra = tarifa;
       totalAjustadoHoras = total - descuentoHorasExtra;
     }
+
+    // Opciones visibles (tarjetas) + campo de valor cuando aplica
+    const op = (m, t, sub) => `<button type="button" onclick="elegirCobroHoras('${m}')" style="text-align:left;cursor:pointer;font-family:inherit;border-radius:10px;padding:9px 11px;border:2px solid ${cobroHorasModo === m ? 'var(--dorado)' : 'var(--borde)'};background:${cobroHorasModo === m ? 'rgba(201,168,76,0.18)' : 'var(--carbon)'};color:var(--blanco)"><div style="font-weight:700;font-size:0.82rem">${t}</div><div style="font-size:0.72rem;color:var(--blanco-suave);margin-top:2px">${sub}</div></button>`;
+    document.getElementById('r-cobro-titulo').textContent = `Se pasa ${txtHorasExtra(horasExtra)} de las ${periodos24h * 24}h: ¿cómo cobrar el tiempo de más?`;
+    document.getElementById('r-cobro-opciones').innerHTML =
+      op('dia_completo', 'Día completo', '+ ' + formatCOP(tarifa)) +
+      op('por_hora', 'Solo las horas', `${horasRedondeadas} h × ${vh || (inVal && cobroHorasModo === 'por_hora') ? formatCOP((cobroHorasModo === 'por_hora' && inVal) ? inVal : vh) : 'valor por hora'}`) +
+      op('valor_manual', 'Otro valor', 'Usted escribe cuánto') +
+      op('cortesia', 'Sin cobro', 'Bonificación al cliente');
+    const wi = document.getElementById('r-cobro-extra-input');
+    wi.style.display = (cobroHorasModo === 'por_hora' || cobroHorasModo === 'valor_manual') ? 'block' : 'none';
+    document.getElementById('r-cobro-extra-label').textContent = cobroHorasModo === 'por_hora' ? 'Valor por hora (COP)' : 'Valor total a cobrar por el tiempo de más (COP)';
   } else {
     wrapCobroHoras.style.display = 'none';
   }
@@ -4859,10 +4900,12 @@ function calcularPeriodo() {
   info.innerHTML = `Duración exacta: <strong>${periodos24h} período(s) de 24h</strong>` +
     (cobroExtra
       ? (cobroHorasModo === 'por_hora'
-          ? ` + <strong style="color:var(--dorado)">${horasExtra}h adicionales</strong> → se cobran por hora: <strong>${formatCOP(valorHorasExtra)}</strong> (en vez de un día completo).`
+          ? ` + <strong style="color:var(--dorado)">${txtHorasExtra(horasExtra)} adicionales</strong> → se cobran por hora: <strong>${formatCOP(valorHorasExtra)}</strong> (en vez de un día completo).`
+          : cobroHorasModo === 'valor_manual'
+          ? ` + <strong style="color:var(--dorado)">${txtHorasExtra(horasExtra)} adicionales</strong> → se cobra el valor indicado: <strong>${formatCOP(valorHorasExtra)}</strong>.`
           : cobroHorasModo === 'cortesia'
-          ? ` + <strong style="color:var(--verde-ok)">${horasExtra}h adicionales</strong> → cortesía, no se cobran.`
-          : ` + <strong style="color:var(--rojo-alerta)">${horasExtra}h adicionales</strong> → se cobra <strong>1 período extra completo</strong>.`)
+          ? ` + <strong style="color:var(--verde-ok)">${txtHorasExtra(horasExtra)} adicionales</strong> → bonificación, no se cobran.`
+          : ` + <strong style="color:var(--rojo-alerta)">${txtHorasExtra(horasExtra)} adicionales</strong> → se cobra <strong>1 período extra completo</strong>.`) + (avisoCobroHoras ? ` <span style="color:var(--rojo-alerta)">${avisoCobroHoras}</span>` : '')
       : ` (sin horas adicionales).`) +
     ` Total facturable: <strong style="color:var(--dorado)">${periodosFacturables} período(s) de 24h</strong>.`;
 
@@ -5034,7 +5077,8 @@ async function generarReserva() {
   renderReservas();
   renderStats();
   renderProximas();
-  ['r_desc_tipo','r_desc_valor','r_desc_motivo'].forEach(id => { const el = document.getElementById(id); if (el) el.value = ''; });
+  ['r_desc_tipo','r_desc_valor','r_desc_motivo','r_cobro_extra_valor'].forEach(id => { const el = document.getElementById(id); if (el) el.value = ''; });
+  const _cb = document.getElementById('r_cobro_horas_extra'); if (_cb) _cb.value = 'dia_completo';
   const _rd = document.getElementById('r-desc-resumen'); if (_rd) _rd.style.display = 'none';
   mostrarToast('Reserva creada: ' + numReserva);
 }
@@ -5094,9 +5138,11 @@ ${r.descuentoPicoPlaca > 0 ? `\nSe aplicó un descuento de ${formatCOP(r.descuen
 
   const extraTxt = r.cobroExtra
     ? (r.cobroHorasModo === 'por_hora'
-        ? `\nNota: el período incluye ${r.horasExtra}h adicionales, cobradas por hora (${formatCOP(r.valorHorasExtra)}) en vez de un día completo adicional.`
+        ? `\nNota: el período incluye ${txtHorasExtra(r.horasExtra)} adicionales, cobradas por hora (${formatCOP(r.valorHorasExtra)}) en vez de un día completo adicional.`
+        : r.cobroHorasModo === 'valor_manual'
+        ? `\nNota: el período incluye ${txtHorasExtra(r.horasExtra)} adicionales, con un cobro especial de ${formatCOP(r.valorHorasExtra)} en vez de un día completo adicional.`
         : r.cobroHorasModo === 'cortesia'
-        ? `\nNota: el período incluye ${r.horasExtra}h adicionales, las cuales no se cobran (cortesía).`
+        ? `\nNota: el período incluye ${txtHorasExtra(r.horasExtra)} adicionales, las cuales no se cobran (bonificación).`
         : `\nNota: el período incluye ${r.horasExtra}h adicionales sobre el último ciclo de 24h, por lo cual se factura un período extra completo (la renta se calcula por períodos de 24 horas).`)
     : '';
 
