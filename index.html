@@ -1252,6 +1252,8 @@
         </div>
       </div>
       <div class="panel-body">
+        <input type="text" id="reservas-buscador" placeholder="Buscar reserva por nombre, número (CH-…), documento, celular, correo, vehículo o placa..." oninput="buscarReservas(this.value)"
+          style="width:100%;background:var(--carbon);border:1px solid var(--borde);border-radius:10px;padding:10px 16px;color:var(--blanco);font-size:0.9rem;margin-bottom:12px">
         <div class="rs-filtros" id="reservas-filtros"></div>
         <div class="lista-cards" id="lista-reservas">
           <div class="estado-vacio"><div class="icono-grande"></div><p>Aún no hay reservas registradas.</p></div>
@@ -1967,7 +1969,7 @@
       <strong id="ct-mes-label" style="min-width:170px;text-align:center;font-size:1rem"></strong>
       <button class="btn-secundario" onclick="ctCambiarMesCards(1)">▶</button>
       <span style="font-size:0.72rem;color:var(--blanco-suave)">Las tarjetas cuentan las rentas de este mes (por la fecha de la renta)</span>
-      <span style="font-size:0.62rem;color:var(--blanco-suave);margin-left:auto">Versión contable 13/12 14:30</span>
+      <span style="font-size:0.62rem;color:var(--blanco-suave);margin-left:auto">Versión contable 13/12 14:50</span>
     </div>
     <div class="stats-grid">
       <div class="stat-card" style="border-color:rgba(76,175,130,0.3)">
@@ -5568,6 +5570,15 @@ async function guardarValoresReserva() {
 }
 
 let filtroReservas = 'todas';
+let busquedaReservas = '';
+const normBusq = t => String(t == null ? '' : t).toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
+function buscarReservas(q) { busquedaReservas = normBusq(q).trim(); renderReservas(); }
+function reservaCoincide(r, q) {
+  if (!q) return true;
+  const v = vehiculos.find(x => x.id === r.vehiculo_id);
+  const texto = normBusq([r.nombre, r.num_reserva, r.num_doc, r.celular, r.email, r.vehiculo, v && v.placa, v && v.nombre, r.fecha_inicio, r.fecha_fin].join(' '));
+  return q.split(/\s+/).every(p => texto.includes(p));
+}
 function setFiltroReservas(f) { filtroReservas = f; renderReservas(); }
 function infoSemaforoReserva(r) {
   const hoy = soloFecha(new Date());
@@ -5601,8 +5612,9 @@ function renderReservas() {
     cont.innerHTML = `<div class="estado-vacio"><div class="icono-grande"></div><p>Aún no hay reservas registradas.</p></div>`;
     return;
   }
-  const lista = reservas.map((r, i) => [r, infos[i]]).filter(([r, inf]) => filtroReservas === 'todas' || inf.grupo === filtroReservas);
-  if (!lista.length) { cont.innerHTML = `<div class="estado-vacio"><p>No hay reservas en esta categoría.</p></div>`; cargarEstadosFirma(); return; }
+  const lista = reservas.map((r, i) => [r, infos[i]]).filter(([r, inf]) => (filtroReservas === 'todas' || inf.grupo === filtroReservas) && reservaCoincide(r, busquedaReservas));
+  if (busquedaReservas) document.getElementById('reservas-count').textContent = `${lista.length} de ${reservas.length} reserva(s) coinciden con la búsqueda`;
+  if (!lista.length) { cont.innerHTML = `<div class="estado-vacio"><p>${busquedaReservas ? 'No se encontró ninguna reserva con esa búsqueda.' : 'No hay reservas en esta categoría.'}</p></div>`; cargarEstadosFirma(); return; }
   cont.innerHTML = lista.map(([r, inf]) => `
     <div class="item-card ${inf.cls}" style="--rc:${inf.col}">
       <div class="item-info">
