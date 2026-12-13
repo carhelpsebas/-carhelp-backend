@@ -234,10 +234,22 @@ app.get('/api/entregas/:ordenId', requireAuth, async (req, res) => {
 const RESEND_API_KEY = process.env.RESEND_API_KEY
 const RESEND_FROM = process.env.RESEND_FROM || 'Car Help Rent a Car <reservas@carhelp.com.co>'
 
+// Historial de correos: cada correo que sale por el servidor queda anotado en Supabase (nunca bloquea el envío)
+async function registrarCorreoDB({ tipo, num_reserva, orden_id, para, asunto, cuerpo, exito, error, resend_id }) {
+  try {
+    await supabase.from('correos_enviados').insert({
+      tipo: tipo || 'otro', num_reserva: num_reserva || null, orden_id: orden_id || null,
+      para: para || null, asunto: asunto || null, cuerpo: cuerpo || null,
+      modo: 'automatico', exito: !!exito, detalle_error: error || null,
+      resend_id: resend_id || null, origen: 'servidor',
+    })
+  } catch (e) { console.error('[historial correos]', e.message) }
+}
+
 // POST /api/enviar-correo
 app.post('/api/enviar-correo', async (req, res) => {
   try {
-    const { para, cc, asunto, cuerpo, fotosUrls } = req.body
+    const { para, cc, asunto, cuerpo, fotosUrls, tipo, num_reserva } = req.body
     if (!para || !asunto || !cuerpo) {
       return res.status(400).json({ error: 'Faltan campos: para, asunto, cuerpo' })
     }
@@ -294,6 +306,7 @@ app.post('/api/enviar-correo', async (req, res) => {
     })
 
     const resendData = await resendRes.json()
+    if (tipo) await registrarCorreoDB({ tipo, num_reserva, para, asunto, cuerpo, exito: resendRes.ok, error: resendRes.ok ? null : (resendData.message || 'Error de Resend'), resend_id: resendData.id })
     if (!resendRes.ok) {
       console.error('[/api/enviar-correo] Resend error:', resendData)
       return res.status(500).json({ error: resendData.message || 'Error enviando correo con Resend' })

@@ -44,16 +44,36 @@ function vencido(c) {
   return ['pendiente', 'verificado'].includes(c.estado) && new Date(c.expira_en) < new Date()
 }
 
-async function enviarCorreo({ para, asunto, html, adjuntos }) {
+let _sbHistorial = null   // cliente de Supabase (se asigna en registrarFirma) para anotar cada correo en el historial
+const aTexto = (h) => String(h || '').replace(/<style[\s\S]*?<\/style>/gi, '').replace(/<br\s*\/?>|<\/p>|<\/h2>|<\/div>/gi, '\n').replace(/<[^>]+>/g, '').replace(/&nbsp;/g, ' ').replace(/\n{3,}/g, '\n\n').trim()
+
+async function enviarCorreo({ para, asunto, html, adjuntos, hist }) {
   if (!RESEND_API_KEY) throw new Error('RESEND_API_KEY no está configurada')
-  const r = await fetch('https://api.resend.com/emails', {
-    method: 'POST',
-    headers: { Authorization: `Bearer ${RESEND_API_KEY}`, 'Content-Type': 'application/json' },
-    body: JSON.stringify({ from: RESEND_FROM, to: Array.isArray(para) ? para : [para], subject: asunto, html, ...(adjuntos ? { attachments: adjuntos } : {}) }),
-  })
-  const data = await r.json().catch(() => ({}))
-  if (!r.ok) throw new Error(data?.message || `Resend ${r.status}`)
-  return data
+  let ok = false, error = null, rid = null
+  try {
+    const r = await fetch('https://api.resend.com/emails', {
+      method: 'POST',
+      headers: { Authorization: `Bearer ${RESEND_API_KEY}`, 'Content-Type': 'application/json' },
+      body: JSON.stringify({ from: RESEND_FROM, to: Array.isArray(para) ? para : [para], subject: asunto, html, ...(adjuntos ? { attachments: adjuntos } : {}) }),
+    })
+    const data = await r.json().catch(() => ({}))
+    if (!r.ok) throw new Error(data?.message || `Resend ${r.status}`)
+    ok = true; rid = data?.id || null
+    return data
+  } catch (e) { error = e.message; throw e }
+  finally {
+    // hist = { tipo, num_reserva, orden_id, cuerpo? } -> solo se anota si se pide (los correos internos no se anotan)
+    if (hist && _sbHistorial) {
+      try {
+        await _sbHistorial.from('correos_enviados').insert({
+          tipo: hist.tipo, num_reserva: hist.num_reserva || null, orden_id: hist.orden_id || null,
+          para: Array.isArray(para) ? para.join(', ') : para, asunto: hist.asunto || asunto,
+          cuerpo: (hist.cuerpo || aTexto(html)) + (adjuntos && adjuntos.length ? '\n\n[Adjunto: ' + adjuntos.map(a => a.filename).join(', ') + ']' : ''),
+          modo: 'automatico', exito: ok, detalle_error: error, resend_id: rid, origen: 'servidor',
+        })
+      } catch (e) { console.error('[historial correos]', e.message) }
+    }
+  }
 }
 
 function plantilla(titulo, cuerpoHtml) {
@@ -159,6 +179,7 @@ async function generarPdfFirmado({ original, c, nom, doc, ahora, ip, ua, contrat
 }
 
 export function registrarFirma(app, { supabase }) {
+  _sbHistorial = supabase
   const upload = multer({ storage: multer.memoryStorage(), limits: { fileSize: 8 * 1024 * 1024, files: 5 } })
 
   async function cargar(token) {
@@ -229,7 +250,7 @@ export function registrarFirma(app, { supabase }) {
       <p style="font-size:14px;line-height:1.6;margin:0 0 18px">Te enviamos el contrato de alquiler vehicular de Car Help para que lo leas y lo firmes en línea. El proceso toma unos minutos: verificarás tu correo, adjuntarás tu cédula y una selfie, y firmarás.</p>
       <p style="text-align:center;margin:0 0 18px"><a href="${enlace}" style="display:inline-block;background:#1D1D1B;color:#D6BA4B;text-decoration:none;padding:12px 28px;font-size:14px;letter-spacing:.08em;border:1px solid #C9AE45">LEER Y FIRMAR CONTRATO</a></p>
       <p style="font-size:12px;color:#666;line-height:1.5;margin:0">Este enlace es personal y vence en 7 días. Si no esperabas este correo, ignóralo.</p>`)
-    await enviarCorreo({ para: c.cliente_email, asunto: 'Tu contrato de alquiler Car Help — listo para firmar', html })
+    await enviarCorreo({ para: c.cliente_email, asunto: 'Tu contrato de alquiler Car Help — listo para firmar', html, hist: { tipo: 'firma_enlace', num_reserva: c.evidencia?.resumen?.num_reserva, orden_id: c.orden_id, cuerpo: 'Se envió al cliente el enlace personal para leer y firmar el contrato en línea (vence en 7 días). Por seguridad el enlace no se guarda en el historial.' } })
     await evento(c.id, 'enlace_enviado', req, { para: enmascarar(c.cliente_email) })
     res.json({ ok: true })
   }))
@@ -268,7 +289,7 @@ export function registrarFirma(app, { supabase }) {
       <p style="font-size:14px;line-height:1.6;margin:0 0 14px;text-align:center">Usa este código para continuar con la firma de tu contrato:</p>
       <p style="text-align:center;margin:0 0 14px"><span style="display:inline-block;font-size:30px;letter-spacing:.4em;padding:10px 18px 10px 26px;border:1px solid #C9AE45;background:#FCFBEF;color:#1D1D1B">${codigo}</span></p>
       <p style="font-size:12px;color:#666;text-align:center;margin:0">Vence en ${OTP_MINUTOS} minutos. No lo compartas con nadie.</p>`)
-    await enviarCorreo({ para: c.cliente_email, asunto: `${codigo} es tu código de verificación Car Help`, html })
+    await enviarCorreo({ para: c.cliente_email, asunto: `${codigo} es tu código de verificación Car Help`, html, hist: { tipo: 'firma_codigo', num_reserva: c.evidencia?.resumen?.num_reserva, orden_id: c.orden_id, asunto: 'Código de verificación Car Help (código no guardado)', cuerpo: 'Se envió un código de verificación de un solo uso para firmar el contrato. Por seguridad el código no se guarda.' } })
     await evento(c.id, 'otp_enviado', req, { para: enmascarar(c.cliente_email) })
     res.json({ ok: true, correo: enmascarar(c.cliente_email), minutos: OTP_MINUTOS })
   }))
@@ -409,7 +430,7 @@ export function registrarFirma(app, { supabase }) {
       const html = plantilla('Contrato firmado', `
         <p style="font-size:14px;line-height:1.6;margin:0 0 12px">Hola ${nom.split(' ')[0]},</p>
         <p style="font-size:14px;line-height:1.6;margin:0">Recibimos tu firma. Adjuntamos tu copia del contrato con el certificado de firma electrónica. Guárdala para tus registros. ¡Gracias por elegir Car Help!</p>`)
-      await enviarCorreo({ para: c.cliente_email, asunto: 'Tu contrato Car Help firmado', html, adjuntos: adj })
+      await enviarCorreo({ para: c.cliente_email, asunto: 'Tu contrato Car Help firmado', html, adjuntos: adj, hist: { tipo: 'firma_copia', num_reserva: c.evidencia?.resumen?.num_reserva, orden_id: c.orden_id } })
       const r = (c.evidencia && c.evidencia.resumen) || {}
       await enviarCorreo({ para: CORREO_EQUIPO, asunto: `Contrato firmado: ${nom}${r.num_reserva ? ' · ' + r.num_reserva : ''}`,
         html: plantilla('Contrato firmado', `<p style="font-size:14px;line-height:1.6;margin:0">${nom} (${doc}) firmó el contrato${r.num_reserva ? ' de la reserva ' + r.num_reserva : ''}. Va adjunto el PDF con el certificado. La cédula, la licencia de conducción y la selfie están guardadas en el espacio privado.</p>${c.evidencia && c.evidencia.ubicacion ? `<p style="font-size:14px;line-height:1.6;margin:10px 0 0">Ubicación al firmar: <a href="https://maps.google.com/?q=${c.evidencia.ubicacion.lat},${c.evidencia.ubicacion.lng}">ver en el mapa</a> (precisión aprox. ${c.evidencia.ubicacion.precision_m} m)</p>` : ''}`), adjuntos: adj })

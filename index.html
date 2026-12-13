@@ -529,6 +529,22 @@
   }
   .item-card:hover { border-color: var(--dorado); }
 
+
+  /* Historial de correos */
+  .co-filtros{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:12px}
+  .co-filtro{background:var(--gris-oscuro);border:1px solid var(--borde);border-radius:16px;padding:5px 12px;font-family:inherit;font-size:0.74rem;font-weight:700;color:var(--blanco-suave);cursor:pointer}
+  .co-filtro.on{border-color:var(--dorado);color:#fff;background:rgba(201,168,76,0.16)}
+  .co-item{border:1px solid var(--borde);border-left:5px solid var(--cc);border-radius:10px;background:var(--gris-oscuro);margin-bottom:10px}
+  .co-item summary{list-style:none;cursor:pointer;padding:11px 14px;display:flex;flex-direction:column;gap:4px}
+  .co-item summary::-webkit-details-marker{display:none}
+  .co-fila1{display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap;align-items:center}
+  .co-estado{font-size:0.68rem;font-weight:800;letter-spacing:.05em;text-transform:uppercase;color:var(--cc)}
+  .co-asunto{font-weight:700;font-size:0.86rem}
+  .co-sub{font-size:0.72rem;color:var(--blanco-suave);line-height:1.45}
+  .co-tipo{display:inline-block;padding:1px 8px;border-radius:10px;font-size:0.64rem;font-weight:700;background:rgba(255,255,255,0.08);color:var(--blanco-suave)}
+  .co-cuerpo{border-top:1px solid var(--borde);padding:12px 14px;font-size:0.78rem;line-height:1.5;white-space:pre-wrap;color:#ddd;max-height:340px;overflow-y:auto}
+  .co-acc{display:flex;gap:8px;padding:0 14px 12px}
+
   /* Reservas: identificación rápida por estado (semáforo) */
   .item-card.rs{border-left:6px solid var(--rc);position:relative}
   .item-card.rs-act{border-color:var(--rc);background:linear-gradient(90deg,color-mix(in srgb,var(--rc) 13%,var(--gris-oscuro)),var(--gris-oscuro) 55%);animation:rsGlow 2.4s ease-in-out infinite}
@@ -1716,6 +1732,7 @@
     <div style="display:flex;gap:8px;margin-bottom:16px">
       <button class="nav-tab activo" id="cli-toggle-directorio" onclick="cliMostrarSeccion('directorio')">Directorio</button>
       <button class="nav-tab" id="cli-toggle-inversionistas" onclick="cliMostrarSeccion('inversionistas')">Inversionistas</button>
+      <button class="nav-tab" id="cli-toggle-correos" onclick="cliMostrarSeccion('correos')">Correos enviados</button>
     </div>
 
     <div id="cli-seccion-directorio">
@@ -1747,6 +1764,13 @@
           <div class="estado-vacio"><div class="icono-grande"></div><p>No hay clientes registrados.</p></div>
         </div>
       </div>
+    </div>
+
+    <div id="cli-seccion-correos" style="display:none">
+      <div style="font-size:0.8rem;color:var(--blanco-suave);margin-bottom:10px">Todos los correos que la aplicación ha enviado o preparado para clientes. Busque por correo, nombre en el asunto o número de reserva.</div>
+      <input type="text" id="co-buscador" placeholder="Buscar por correo del cliente, reserva (CH-…) o asunto..." oninput="correosBuscar(this.value)"
+        style="width:100%;background:var(--carbon);border:1px solid var(--borde);border-radius:10px;padding:10px 16px;color:var(--blanco);font-size:0.9rem;margin-bottom:12px">
+      <div id="co-global"></div>
     </div>
 
     <div id="cli-seccion-inversionistas" style="display:none">
@@ -1863,6 +1887,7 @@
 
         <!-- Historial (solo en edición) -->
         <div id="cli-historial-panel" style="display:none">
+          <div style="margin-top:16px"><button type="button" class="btn-secundario" onclick="abrirHistorialCorreos({ email: document.getElementById('cli-email-campo').value.trim(), titulo: document.getElementById('cli-nombre').value.trim() })">Ver correos enviados a este cliente</button></div>
           <div class="seccion-label" style="margin-top:16px">Historial de servicios</div>
           <div id="cli-historial-contenido" style="max-height:300px;overflow-y:auto"></div>
         </div>
@@ -1930,7 +1955,7 @@
       <strong id="ct-mes-label" style="min-width:170px;text-align:center;font-size:1rem"></strong>
       <button class="btn-secundario" onclick="ctCambiarMesCards(1)">▶</button>
       <span style="font-size:0.72rem;color:var(--blanco-suave)">Las tarjetas cuentan las rentas de este mes (por la fecha de la renta)</span>
-      <span style="font-size:0.62rem;color:var(--blanco-suave);margin-left:auto">Versión contable 11/12 15:40</span>
+      <span style="font-size:0.62rem;color:var(--blanco-suave);margin-left:auto">Versión contable 13/12 13:40</span>
     </div>
     <div class="stats-grid">
       <div class="stat-card" style="border-color:rgba(76,175,130,0.3)">
@@ -2133,6 +2158,16 @@
 </div>
 
 <!-- ═══════════════════ MODAL VEHICULO ═══════════════════ -->
+
+<div class="modal-overlay" id="modal-correos">
+  <div class="modal" style="max-width:760px;max-height:90vh;overflow-y:auto">
+    <div class="modal-header">
+      <div><div class="modal-titulo" id="co-titulo">Correos enviados</div><div style="font-size:0.74rem;color:var(--blanco-suave)" id="co-sub"></div></div>
+      <button class="modal-close" onclick="cerrarModal('modal-correos')">✕</button>
+    </div>
+    <div class="modal-body"><div id="co-contenido"></div></div>
+  </div>
+</div>
 <div class="modal-overlay" id="modal-vehiculo">
   <div class="modal" style="max-width:640px">
     <div class="modal-header">
@@ -3532,12 +3567,12 @@ function calcularPeriodosFacturables(fechaInicioISO, fechaFinISO) {
 }
 
 // Envía un correo directo vía Resend/Railway sin depender de la vista previa en pantalla
-async function enviarCorreoDirecto(para, asunto, cuerpo) {
+async function enviarCorreoDirecto(para, asunto, cuerpo, tipo, numReserva) {
   try {
     const res = await fetch(MAIL_API + '/api/enviar-correo', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ para, asunto, cuerpo })
+      body: JSON.stringify({ para, asunto, cuerpo, tipo: tipo || 'otro', num_reserva: numReserva || null })
     });
     const data = await res.json();
     if (!res.ok) throw new Error(data.error || 'Error al enviar');
@@ -3561,6 +3596,87 @@ async function registrarCorreoEnviado(tipo, numReserva, para, asunto, cuerpo, mo
   } catch (e) {
     console.warn('No se pudo registrar el correo en el historial:', e.message);
   }
+}
+
+
+/* ════════════════════════════════════════════
+   HISTORIAL DE CORREOS (por reserva, por cliente y global)
+   ════════════════════════════════════════════ */
+let correosVista = { rows: [], filtro: 'todos', cont: null, ctx: null };
+const CORREO_TIPOS = { renta: 'Reserva', entrega: 'Entrega', devolucion: 'Devolución', devolucion_ajuste: 'Ajuste de devolución', cambio_vehiculo: 'Cambio de vehículo', tour: 'Tour', seguridad: 'Seguridad', cotizacion: 'Cotización', liquidacion: 'Liquidación', firma_enlace: 'Enlace de firma', firma_codigo: 'Código de firma', firma_copia: 'Contrato firmado', otro: 'Otro' };
+const escCorreo = t => String(t == null ? '' : t).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+function estadoCorreo(c) {
+  if (c.exito === true) return { k: 'enviados', t: 'Enviado', col: '#3ddc84' };
+  if (c.exito === false) return { k: 'fallidos', t: 'No se pudo enviar', col: '#ff4d4d' };
+  return { k: 'preparados', t: 'Preparado (no confirmado)', col: '#9a9a9a' };
+}
+async function consultarCorreos({ num, email, q }) {
+  const enc = encodeURIComponent;
+  let filtro = '';
+  if (q) { const t = enc(q.replace(/[,()*]/g, ' ').trim()); filtro = `&or=(para.ilike.*${t}*,num_reserva.ilike.*${t}*,asunto.ilike.*${t}*)`; }
+  else if (num || email) {
+    const partes = [];
+    if (num) partes.push(`num_reserva.eq.${enc(num)}`);
+    if (email) partes.push(`para.ilike.${enc(email.replace(/[,()*]/g, ''))}`);
+    filtro = `&or=(${partes.join(',')})`;
+  }
+  return sbSelect('correos_enviados', `${filtro}&order=creado_en.desc&limit=200`);
+}
+function htmlListaCorreos() {
+  const rows = correosVista.rows;
+  const cuenta = k => rows.filter(c => estadoCorreo(c).k === k).length;
+  const fl = [['todos', 'Todos', rows.length], ['enviados', 'Enviados', cuenta('enviados')], ['fallidos', 'Fallidos', cuenta('fallidos')], ['preparados', 'Preparados', cuenta('preparados')]];
+  const lista = rows.filter(c => correosVista.filtro === 'todos' || estadoCorreo(c).k === correosVista.filtro);
+  const cab = `<div class="co-filtros">${fl.map(([k, t, n]) => `<button type="button" class="co-filtro${correosVista.filtro === k ? ' on' : ''}" onclick="correosFiltrar('${k}')">${t} (${n})</button>`).join('')}</div>`;
+  if (!rows.length) return cab + '<div class="estado-vacio"><p>Todavía no hay correos registrados para esta búsqueda.</p></div>';
+  if (!lista.length) return cab + '<div class="estado-vacio"><p>No hay correos en esta categoría.</p></div>';
+  return cab + lista.map(c => {
+    const e = estadoCorreo(c);
+    const fecha = c.creado_en ? new Date(c.creado_en).toLocaleString('es-CO', { timeZone: 'America/Bogota', dateStyle: 'medium', timeStyle: 'short' }) : '';
+    return `<details class="co-item" style="--cc:${e.col}">
+      <summary>
+        <div class="co-fila1"><span class="co-estado">${e.t}</span><span class="co-sub">${fecha}</span></div>
+        <div class="co-asunto">${escCorreo(c.asunto || '(sin asunto)')}</div>
+        <div class="co-sub">Para: <strong>${escCorreo(c.para || '—')}</strong> · <span class="co-tipo">${CORREO_TIPOS[c.tipo] || escCorreo(c.tipo || 'Otro')}</span>${c.num_reserva ? ' · Reserva ' + escCorreo(c.num_reserva) : ''}${c.modo === 'generado' ? ' · abierto para enviar por Gmail' : ''}</div>
+        ${c.detalle_error ? `<div class="co-sub" style="color:#ff7b7b">Motivo: ${escCorreo(c.detalle_error)}</div>` : ''}
+      </summary>
+      <div class="co-cuerpo">${escCorreo(c.cuerpo || '(sin contenido guardado)')}</div>
+      ${c.cuerpo && c.para && c.tipo !== 'firma_codigo' && c.tipo !== 'firma_enlace' ? `<div class="co-acc"><button type="button" class="btn-secundario" onclick="reenviarCorreoHistorial('${c.id}')">Reenviar este correo</button></div>` : ''}
+    </details>`;
+  }).join('');
+}
+function correosPintar() { if (correosVista.cont) correosVista.cont.innerHTML = htmlListaCorreos(); }
+function correosFiltrar(k) { correosVista.filtro = k; correosPintar(); }
+async function abrirHistorialCorreos({ num, email, titulo }) {
+  if (!num && !email) { mostrarToast('Este cliente no tiene correo ni reserva para buscar', '#E05252'); return; }
+  document.getElementById('co-titulo').textContent = 'Correos enviados' + (titulo ? ' · ' + titulo : '');
+  document.getElementById('co-sub').textContent = [num ? 'Reserva ' + num : '', email || ''].filter(Boolean).join(' · ');
+  const cont = document.getElementById('co-contenido');
+  cont.innerHTML = '<div class="estado-vacio"><p>Cargando…</p></div>';
+  correosVista = { rows: [], filtro: 'todos', cont, ctx: { num, email } };
+  abrirModal('modal-correos');
+  try { correosVista.rows = await consultarCorreos({ num, email }); } catch (e) { cont.innerHTML = '<div class="estado-vacio"><p>No se pudo cargar: ' + escCorreo(e.message) + '</p></div>'; return; }
+  correosPintar();
+}
+let _correosTimer = null;
+function correosBuscar(q) {
+  clearTimeout(_correosTimer);
+  _correosTimer = setTimeout(async () => {
+    const cont = document.getElementById('co-global');
+    if (!cont) return;
+    correosVista = { rows: [], filtro: correosVista.cont === cont ? correosVista.filtro : 'todos', cont, ctx: { q } };
+    cont.innerHTML = '<div class="estado-vacio"><p>Cargando…</p></div>';
+    try { correosVista.rows = await consultarCorreos({ q: (q || '').trim() }); } catch (e) { cont.innerHTML = '<div class="estado-vacio"><p>No se pudo cargar: ' + escCorreo(e.message) + '</p></div>'; return; }
+    correosPintar();
+  }, 250);
+}
+async function reenviarCorreoHistorial(id) {
+  const c = correosVista.rows.find(x => x.id === id);
+  if (!c) return;
+  if (!confirm('¿Reenviar este correo a ' + c.para + '?')) return;
+  const ok = await enviarCorreoDirecto(c.para, c.asunto, c.cuerpo, c.tipo, c.num_reserva);
+  mostrarToast(ok ? 'Correo reenviado a ' + c.para : 'No se pudo reenviar', ok ? undefined : '#E05252');
+  if (ok && correosVista.ctx) { try { correosVista.rows = await consultarCorreos(correosVista.ctx); correosPintar(); } catch (e) {} }
 }
 
 /* ════════════════════════════════════════════
@@ -5391,6 +5507,7 @@ function renderReservas() {
         <button class="btn-secundario" onclick="abrirModalCambiarVehiculo('${r.num_reserva}')">Cambiar vehículo</button>
         <button class="btn-secundario" onclick="abrirModalTramosVehiculo('${r.num_reserva}')">Vehículos por fecha</button>
         <button class="btn-secundario" onclick="reenviarCorreoReserva('${r.num_reserva}')">Ver / reenviar correo</button>
+        <button class="btn-secundario" onclick="abrirHistorialCorreos({ num: '${r.num_reserva}', email: '${(r.email || '').replace(/'/g, '')}', titulo: '${(r.nombre || '').replace(/'/g, '')}' })">Correos enviados</button>
         <button class="btn-secundario" onclick="abrirModalEditarValores('${r.num_reserva}')">Editar valores</button>
         <button class="btn-contrato" id="firma-btn-${r.id || ''}" onclick="abrirModalFirma('${r.num_reserva}')">${htmlBotonContrato(firmaEstados[r.id])}</button>
         <button class="btn-peligro" onclick="eliminarReserva('${r.num_reserva}')">Eliminar</button>
@@ -5757,7 +5874,7 @@ Gracias por confiar en Car Help.
 
 Equipo Car Help — Pereira, Colombia
 WhatsApp: +57 310 743 6082`;
-    const enviado = await enviarCorreoDirecto(r.email, asunto, cuerpo);
+    const enviado = await enviarCorreoDirecto(r.email, asunto, cuerpo, 'devolucion_ajuste', r.num_reserva);
     mostrarToast(enviado ? 'Devolución ajustada y correo enviado a ' + r.email : 'Devolución ajustada (no se pudo enviar el correo automático)');
   } else {
     mostrarToast('Devolución ajustada: ' + diasTexto + ' día(s)');
@@ -6057,7 +6174,7 @@ Cualquier duda, contáctenos.
 
 Equipo Car Help — Pereira, Colombia
 WhatsApp: +57 310 743 6082`;
-    const enviado = await enviarCorreoDirecto(r.email, asunto, cuerpo);
+    const enviado = await enviarCorreoDirecto(r.email, asunto, cuerpo, 'cambio_vehiculo', r.num_reserva);
     mostrarToast(enviado ? `Vehículo actualizado y correo enviado a ${r.email}` : `Vehículo actualizado (no se pudo enviar el correo)`);
   } else {
     mostrarToast(`Vehículo actualizado desde ${fmtFecha(fechaCambio)}: ${vehiculoAnterior} → ${nuevoVeh.nombre}`);
@@ -6760,18 +6877,17 @@ async function enviarCorreoAutomatico(prefix) {
     const res = await fetch(MAIL_API + '/api/enviar-correo', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ para, asunto, cuerpo })
+      body: JSON.stringify({ para, asunto, cuerpo, tipo: info.tipo || prefix, num_reserva: numReserva })
     });
     const data = await res.json();
-    if (!res.ok) throw new Error(data.error || 'Error al enviar');
+    if (!res.ok) { const er = new Error(data.error || 'Error al enviar'); er._servidor = true; throw er; }
 
     if (statusEl) statusEl.textContent = 'Enviado a ' + para;
     mostrarToast('Correo enviado automaticamente a ' + para);
-    registrarCorreoEnviado(info.tipo || prefix, numReserva, para, asunto, cuerpo, 'automatico', true);
   } catch (e) {
     if (statusEl) statusEl.textContent = 'Error: usa "Abrir en Gmail"';
     mostrarToast('No se pudo enviar automatico. Usa el boton de Gmail. (' + e.message + ')', '#E05252');
-    registrarCorreoEnviado(info.tipo || prefix, numReserva, para, asunto, cuerpo, 'automatico', false, e.message);
+    if (!e._servidor) registrarCorreoEnviado(info.tipo || prefix, numReserva, para, asunto, cuerpo, 'automatico', false, e.message); // si el servidor respondió, él ya lo anotó
   }
 }
 
@@ -7121,7 +7237,7 @@ ${fotosSubidas.map(f => `${f.label}: ${f.url}`).join('\n')}
           body: JSON.stringify({
             para: emailCliente,
             asunto: `Entrega confirmada · ${epOrder.vehiculo} · Orden ${ordenNum} · Car Help`,
-            cuerpo,
+            cuerpo, tipo: 'entrega', num_reserva: epOrder.num_reserva || null,
             fotosUrls: fotosSubidas.map(f => ({ label: f.label, url: f.url })),
           })
         });
@@ -8207,8 +8323,8 @@ WhatsApp: +57 310 743 6082`;
 
   const asuntoCorreo = `Liquidación ${v.nombre} — Período ${fmtFecha(registro.periodo_inicio)} al ${fmtFecha(registro.periodo_fin)}`;
   const correoDestino = registro.correo_destino;
-  if (correoDestino) await enviarCorreoDirecto(correoDestino, asuntoCorreo, cuerpo);
-  await enviarCorreoDirecto('rdacarhelp@gmail.com', asuntoCorreo, cuerpo);
+  if (correoDestino) await enviarCorreoDirecto(correoDestino, asuntoCorreo, cuerpo, 'liquidacion');
+  await enviarCorreoDirecto('rdacarhelp@gmail.com', asuntoCorreo, cuerpo, 'liquidacion');
 
   mostrarToast('Correo reenviado con la información más reciente (incluyendo comprobantes)');
 }
@@ -8433,8 +8549,8 @@ Equipo Car Help — Pereira, Colombia
 WhatsApp: +57 310 743 6082`;
 
   const asuntoCorreo = `Liquidación ${v.nombre} — Período ${fmtFecha(ciclo.inicio)} al ${fmtFecha(ciclo.fin)}`;
-  if (correo) await enviarCorreoDirecto(correo, asuntoCorreo, cuerpo);
-  await enviarCorreoDirecto('rdacarhelp@gmail.com', asuntoCorreo, cuerpo);
+  if (correo) await enviarCorreoDirecto(correo, asuntoCorreo, cuerpo, 'liquidacion');
+  await enviarCorreoDirecto('rdacarhelp@gmail.com', asuntoCorreo, cuerpo, 'liquidacion');
 
   mostrarToast('Correo reenviado tal como se envió la última vez');
 }
@@ -8587,9 +8703,9 @@ WhatsApp: +57 310 743 6082`;
 
     const asuntoCorreo = `${esCorreccion ? 'Liquidación corregida' : 'Liquidación'} ${v.nombre} — Período ${fmtFecha(periodoInicio)} al ${fmtFecha(periodoFin)}`;
 
-    if (correo) await enviarCorreoDirecto(correo, asuntoCorreo, cuerpo);
+    if (correo) await enviarCorreoDirecto(correo, asuntoCorreo, cuerpo, 'liquidacion');
     // Copia siempre a contabilidad interna
-    await enviarCorreoDirecto('rdacarhelp@gmail.com', asuntoCorreo, cuerpo);
+    await enviarCorreoDirecto('rdacarhelp@gmail.com', asuntoCorreo, cuerpo, 'liquidacion');
   }
 
   if (_liqSinCorreo) { mostrarToast('Liquidación guardada (sin enviar correo)'); }
@@ -9648,7 +9764,7 @@ async function enviarCotizacionPorCorreo() {
       body: JSON.stringify({
         para: email,
         asunto: `Cotización Car Help · ${cotValor('cot-nombre') || 'Cliente'}`,
-        cuerpo: cotTextoActual,
+        cuerpo: cotTextoActual, tipo: 'cotizacion',
       })
     });
     const data = await res.json();
@@ -9892,7 +10008,7 @@ async function enviarCopiaCotizacionOtroCorreo() {
   if (!cotTextoActual) { mostrarToast('Genera la cotización primero', '#E05252'); return; }
 
   const asunto = `Cotización Car Help ${cotNumActual || ''}`.trim();
-  const enviado = await enviarCorreoDirecto(correo, asunto, cotTextoActual);
+  const enviado = await enviarCorreoDirecto(correo, asunto, cotTextoActual, 'cotizacion');
   if (enviado) {
     mostrarToast('Copia enviada a ' + correo);
     document.getElementById('cot-otro-correo').value = '';
@@ -10417,7 +10533,7 @@ El equipo de Car Help S.A.S
           body: JSON.stringify({
             para: emailCliente,
             asunto: `Devolución confirmada · ${dvOrder.vehiculo} · ${ordenNum} · Car Help`,
-            cuerpo,
+            cuerpo, tipo: 'devolucion', num_reserva: dvOrder.num_reserva || null,
             fotosUrls: fotosSubidas,
           })
         });
@@ -10482,9 +10598,12 @@ async function cargarClientes() {
 function cliMostrarSeccion(sec) {
   document.getElementById('cli-seccion-directorio').style.display = sec === 'directorio' ? 'block' : 'none';
   document.getElementById('cli-seccion-inversionistas').style.display = sec === 'inversionistas' ? 'block' : 'none';
+  document.getElementById('cli-seccion-correos').style.display = sec === 'correos' ? 'block' : 'none';
   document.getElementById('cli-toggle-directorio').classList.toggle('activo', sec === 'directorio');
   document.getElementById('cli-toggle-inversionistas').classList.toggle('activo', sec === 'inversionistas');
+  document.getElementById('cli-toggle-correos').classList.toggle('activo', sec === 'correos');
   if (sec === 'inversionistas') renderInversionistas();
+  if (sec === 'correos') correosBuscar(document.getElementById('co-buscador').value || '');
 }
 
 async function renderInversionistas() {
