@@ -1745,6 +1745,8 @@
         <button class="btn-primario" onclick="abrirModalCliente(null)">+ Nuevo cliente</button>
       </div>
 
+      <div class="rs-filtros" id="cli-filtros-rol"></div>
+
       <!-- Estadísticas rápidas -->
       <div class="stats-grid" style="margin-bottom:20px" id="cli-stats">
         <div class="stat-card"><div class="stat-label">Total clientes</div><div class="stat-value" id="cli-stat-total">0</div></div>
@@ -1882,6 +1884,15 @@
         </div>
         <input type="file" id="cli-doc-input" accept="image/*,application/pdf" style="display:none" onchange="cliCargarDoc(event)">
 
+        <!-- Relación con Car Help -->
+        <div class="seccion-label">Relación con Car Help</div>
+        <div style="display:flex;gap:16px;flex-wrap:wrap;margin-bottom:8px;font-size:0.84rem">
+          <label style="display:flex;gap:6px;align-items:center;cursor:pointer"><input type="checkbox" id="cli-rol-cliente"> Cliente (renta vehículos)</label>
+          <label style="display:flex;gap:6px;align-items:center;cursor:pointer"><input type="checkbox" id="cli-rol-aliado"> Aliado (pago por día de uso)</label>
+          <label style="display:flex;gap:6px;align-items:center;cursor:pointer"><input type="checkbox" id="cli-rol-propietario"> Inversionista / propietario</label>
+        </div>
+        <div id="cli-vehiculos-vinculados" style="margin-bottom:16px"></div>
+
         <!-- Notas internas -->
         <div class="campo"><label>Notas internas</label><textarea id="cli-notas" rows="2" placeholder="Observaciones, preferencias, alertas..."></textarea></div>
 
@@ -1955,7 +1966,7 @@
       <strong id="ct-mes-label" style="min-width:170px;text-align:center;font-size:1rem"></strong>
       <button class="btn-secundario" onclick="ctCambiarMesCards(1)">▶</button>
       <span style="font-size:0.72rem;color:var(--blanco-suave)">Las tarjetas cuentan las rentas de este mes (por la fecha de la renta)</span>
-      <span style="font-size:0.62rem;color:var(--blanco-suave);margin-left:auto">Versión contable 13/12 13:40</span>
+      <span style="font-size:0.62rem;color:var(--blanco-suave);margin-left:auto">Versión contable 13/12 14:10</span>
     </div>
     <div class="stats-grid">
       <div class="stat-card" style="border-color:rgba(76,175,130,0.3)">
@@ -2255,10 +2266,13 @@
         <div class="campo"><label>Fecha de ingreso a la flota</label><input type="date" id="v_fecha_ingreso"></div>
       </div>
       <div id="v-propietario-fields" style="display:none">
+        <input type="hidden" id="v_socio_id">
+        <div class="campo"><label>Elegir de mis inversionistas registrados (sección Clientes)</label><select id="v_propietario_select" onchange="vElegirSocio('propietario')"></select></div>
         <div class="fila-2">
           <div class="campo"><label>Nombre del propietario</label><input type="text" id="v_propietario_nombre" placeholder="Nombre completo"></div>
           <div class="campo"><label>Correo del propietario</label><input type="email" id="v_propietario_email" placeholder="correo@ejemplo.com"></div>
         </div>
+        <div class="campo"><label>Celular / WhatsApp del propietario</label><input type="tel" id="v_propietario_celular" placeholder="3001234567"></div>
         <div class="campo">
           <label>¿Cómo se le liquida al propietario?</label>
           <select id="v_propietario_tipo_liq" onchange="vTogglePropietarioTipoLiq()">
@@ -2276,10 +2290,12 @@
         </div>
       </div>
       <div id="v-aliado-fields" style="display:none">
+        <div class="campo"><label>Elegir de mis aliados registrados (sección Clientes)</label><select id="v_aliado_select" onchange="vElegirSocio('aliado')"></select></div>
         <div class="fila-2">
           <div class="campo"><label>Nombre del aliado</label><input type="text" id="v_aliado_nombre" placeholder="Nombre completo"></div>
           <div class="campo"><label>Correo del aliado</label><input type="email" id="v_aliado_email" placeholder="correo@ejemplo.com"></div>
         </div>
+        <div class="campo"><label>Celular / WhatsApp del aliado</label><input type="tel" id="v_aliado_celular" placeholder="3001234567"></div>
         <div class="campo">
           <label>Tarifa establecida a pagar por día de uso (COP)</label>
           <input type="number" id="v_aliado_tarifa_dia" placeholder="Ej: 80000">
@@ -3209,6 +3225,7 @@ function adaptarVehiculoDesdeSB(v) {
     aliadoNombre: v.aliado_nombre || '',
     aliadoEmail: v.aliado_email || '',
     aliadoTarifaDia: v.aliado_tarifa_dia || 0,
+    socioClienteId: v.socio_cliente_id || null,
     fotos: v.fotos || [],
     activo: v.activo
   };
@@ -3237,6 +3254,7 @@ function adaptarVehiculoHaciaSB(v) {
     aliado_nombre: v.aliadoNombre || null,
     aliado_email: v.aliadoEmail || null,
     aliado_tarifa_dia: v.aliadoTarifaDia ? parseFloat(v.aliadoTarifaDia) : null,
+    socio_cliente_id: v.socioClienteId || null,
     fotos: v.fotos || []
   };
 }
@@ -4125,6 +4143,74 @@ function vToggleProcedencia() {
   document.getElementById('v-fecha-ingreso-wrap').style.display = val === 'propio' ? 'none' : 'block';
   document.getElementById('v-propietario-fields').style.display = val === 'propietario' ? 'block' : 'none';
   document.getElementById('v-aliado-fields').style.display = val === 'aliado' ? 'block' : 'none';
+  if (val === 'aliado' || val === 'propietario') vPrepararSocios(null);
+}
+
+/* ── Aliados / inversionistas guardados en Clientes ── */
+const SOCIO_ROL_TXT = { aliado: ['Aliados registrados', 'aliado'], propietario: ['Inversionistas registrados', 'inversionista'] };
+function vPrepararSocios(socioId) {
+  ['aliado', 'propietario'].forEach(rol => {
+    const sel = document.getElementById('v_' + rol + '_select');
+    if (!sel) return;
+    const con = clientesData.filter(c => (c.roles || []).includes(rol));
+    const otros = clientesData.filter(c => !(c.roles || []).includes(rol));
+    const op = c => `<option value="${c.id}">${escCorreo(c.nombre)}${c.email ? ' · ' + escCorreo(c.email) : ''}</option>`;
+    sel.innerHTML = `<option value="">➕ Nuevo (escribir los datos abajo; se guardará en Clientes)</option>`
+      + (con.length ? `<optgroup label="${SOCIO_ROL_TXT[rol][0]}">${con.map(op).join('')}</optgroup>` : '')
+      + (otros.length ? `<optgroup label="Otros clientes (quedarán también como ${SOCIO_ROL_TXT[rol][1]})">${otros.map(op).join('')}</optgroup>` : '');
+    sel.value = '';
+    vBloquearSocio(rol, false);
+  });
+  document.getElementById('v_socio_id').value = '';
+  const proc = document.getElementById('v_procedencia').value;
+  if (socioId && (proc === 'aliado' || proc === 'propietario')) {
+    const sel = document.getElementById('v_' + proc + '_select');
+    if (clientesData.some(c => c.id === socioId)) { sel.value = socioId; vElegirSocio(proc); }
+  }
+}
+function vBloquearSocio(rol, bloquear) {
+  ['nombre', 'email', 'celular'].forEach(k => { const el = document.getElementById('v_' + rol + '_' + k); if (el) { el.readOnly = bloquear; el.style.opacity = bloquear ? '0.7' : ''; } });
+}
+function vElegirSocio(rol) {
+  const id = document.getElementById('v_' + rol + '_select').value;
+  document.getElementById('v_socio_id').value = id;
+  const c = clientesData.find(x => x.id === id);
+  const n = document.getElementById('v_' + rol + '_nombre'), e = document.getElementById('v_' + rol + '_email'), t = document.getElementById('v_' + rol + '_celular');
+  if (c) { n.value = c.nombre || ''; e.value = c.email || ''; t.value = c.celular || ''; vBloquearSocio(rol, true); }
+  else { n.value = ''; e.value = ''; t.value = ''; vBloquearSocio(rol, false); }
+}
+const normNombreSocio = t => String(t || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/\s+/g, ' ').trim();
+const docPlaceholderCliente = () => 'PEND-' + Math.random().toString(16).slice(2, 10);
+// Garantiza que el aliado/inversionista exista en Clientes (lo crea o le agrega el rol) y devuelve su id
+async function vAsegurarSocioCliente(rol) {
+  const pre = 'v_' + rol;
+  const nombre = document.getElementById(pre + '_nombre').value.trim();
+  if (!nombre) return null;
+  const email = document.getElementById(pre + '_email').value.trim();
+  const cel = document.getElementById(pre + '_celular').value.trim();
+  const idSel = document.getElementById('v_socio_id').value || null;
+  let c = idSel ? clientesData.find(x => x.id === idSel) : null;
+  if (!c && email) c = clientesData.find(x => (x.email || '').toLowerCase() === email.toLowerCase());
+  if (!c && !email) c = clientesData.find(x => normNombreSocio(x.nombre) === normNombreSocio(nombre));
+  if (c) {
+    const upd = {};
+    if (!(c.roles || []).includes(rol)) { upd.roles = [...(c.roles || ['cliente']), rol]; }
+    if (!c.email && email) upd.email = email;
+    if (!c.celular && cel) upd.telefono = cel;
+    if (Object.keys(upd).length) {
+      await sbUpdate('clientes', c.id, upd);
+      if (upd.roles) c.roles = upd.roles;
+      if (upd.email) c.email = upd.email;
+      if (upd.telefono) c.celular = upd.telefono;
+      lsSet('carhelp:clientes', clientesData);
+    }
+    return c.id;
+  }
+  const creado = await sbInsert('clientes', { nombre, documento: docPlaceholderCliente(), num_doc: '', tipo_doc: 'CC', email: email || null, telefono: cel || null, roles: [rol] });
+  const id = creado[0]?.id;
+  clientesData.unshift({ id, nombre, tipo_doc: 'CC', num_doc: '', documento: '', celular: cel, email, ciudad: '', direccion: '', licencia_num: '', licencia_cat: '', licencia_vence: '', fecha_nac: '', clasificacion: 'normal', notas: '', docs_urls: {}, roles: [rol] });
+  lsSet('carhelp:clientes', clientesData);
+  return id;
 }
 
 function abrirModalVehiculo() {
@@ -4151,6 +4237,9 @@ function abrirModalVehiculo() {
   document.getElementById('v_aliado_nombre').value = '';
   document.getElementById('v_aliado_email').value = '';
   document.getElementById('v_aliado_tarifa_dia').value = '';
+  document.getElementById('v_aliado_celular').value = '';
+  document.getElementById('v_propietario_celular').value = '';
+  vPrepararSocios(null);
   document.getElementById('v-fecha-ingreso-wrap').style.display = 'none';
   document.getElementById('v-propietario-fields').style.display = 'none';
   document.getElementById('v-aliado-fields').style.display = 'none';
@@ -4191,6 +4280,9 @@ function editarVehiculo(id) {
   document.getElementById('v-fecha-ingreso-wrap').style.display = procedencia === 'propio' ? 'none' : 'block';
   document.getElementById('v-propietario-fields').style.display = procedencia === 'propietario' ? 'block' : 'none';
   document.getElementById('v-aliado-fields').style.display = procedencia === 'aliado' ? 'block' : 'none';
+  document.getElementById('v_aliado_celular').value = '';
+  document.getElementById('v_propietario_celular').value = '';
+  vPrepararSocios(v.socioClienteId || null);
   vFotosActuales = [(v.fotos && v.fotos[0]) || null];
   vRenderFotos();
   document.getElementById('v-btn-gasto').style.display = 'block';
@@ -4205,7 +4297,14 @@ async function guardarVehiculo() {
   if (!placaValor) { mostrarToast('La placa es obligatoria para guardar el vehículo', '#E05252'); return; }
   const id = document.getElementById('v_id').value;
   const fotosLimpias = vFotosActuales.filter(f => f);
+  const procSel = document.getElementById('v_procedencia').value;
+  let socioClienteId = null;
+  if (procSel === 'aliado' || procSel === 'propietario') {
+    try { socioClienteId = await vAsegurarSocioCliente(procSel); }
+    catch (e) { console.error(e); mostrarToast('No se pudo guardar al ' + (procSel === 'aliado' ? 'aliado' : 'inversionista') + ' en Clientes: ' + e.message, '#E05252'); return; }
+  }
   const datosLocal = {
+    socioClienteId,
     id: id || null,
     nombre,
     categoria: document.getElementById('v_categoria').value,
@@ -10572,7 +10671,7 @@ async function cargarClientes() {
       id: c.id,
       nombre: c.nombre || '',
       tipo_doc: c.tipo_doc || 'CC',
-      num_doc: c.num_doc || c.documento || '',
+      num_doc: c.num_doc || (String(c.documento || '').startsWith('PEND-') ? '' : (c.documento || '')),
       celular: c.celular || c.telefono || '',
       email: c.email || '',
       ciudad: c.ciudad || '',
@@ -10584,6 +10683,8 @@ async function cargarClientes() {
       clasificacion: c.clasificacion || 'normal',
       notas: c.notas || '',
       docs_urls: c.docs_urls || {},
+      documento: c.documento || '',
+      roles: (c.roles && c.roles.length) ? c.roles : ['cliente'],
     }));
     lsSet('carhelp:clientes', clientesData);
   } catch(e) {
@@ -10788,7 +10889,18 @@ Fecha de registro: ${registro.created_at ? fmtFecha(registro.created_at.split('T
   URL.revokeObjectURL(url);
 }
 
-function renderClientes(lista = clientesData) {
+let cliFiltroRol = 'todos', cliBusqueda = '';
+const rolesDe = c => (c.roles && c.roles.length) ? c.roles : ['cliente'];
+function clientesFiltrados() {
+  let l = clientesData;
+  if (cliFiltroRol !== 'todos') l = l.filter(c => rolesDe(c).includes(cliFiltroRol));
+  if (cliBusqueda) l = l.filter(c => (c.nombre || '').toLowerCase().includes(cliBusqueda) || (c.num_doc || '').includes(cliBusqueda) || (c.celular || '').includes(cliBusqueda) || (c.email || '').toLowerCase().includes(cliBusqueda));
+  return l;
+}
+function cliFiltrarRol(r) { cliFiltroRol = r; renderClientes(); }
+function vehiculosDeSocio(id) { return vehiculos.filter(v => v.socioClienteId === id); }
+function renderClientes() {
+  const lista = clientesFiltrados();
   const cont = document.getElementById('cli-lista');
   const countEl = document.getElementById('cli-count-label');
   const totalEl = document.getElementById('cli-stat-total');
@@ -10801,38 +10913,37 @@ function renderClientes(lista = clientesData) {
   if (frecEl) frecEl.textContent = clientesData.filter(c => c.clasificacion === 'frecuente').length;
   if (countEl) countEl.textContent = lista.length + ' cliente' + (lista.length !== 1 ? 's' : '');
 
+  const fl = document.getElementById('cli-filtros-rol');
+  if (fl) fl.innerHTML = [['todos', 'Todos', '#D6BA4B'], ['cliente', 'Clientes', '#9fd4ff'], ['aliado', 'Aliados', '#3ddc84'], ['propietario', 'Inversionistas', '#ffc83d']]
+    .map(([k, t, c]) => `<button type="button" class="rs-filtro${cliFiltroRol === k ? ' on' : ''}" style="--rc:${c}" onclick="cliFiltrarRol('${k}')"><i></i>${t} <b>${k === 'todos' ? clientesData.length : clientesData.filter(x => rolesDe(x).includes(k)).length}</b></button>`).join('');
+
   if (!lista.length) {
-    cont.innerHTML = '<div class="estado-vacio"><div class="icono-grande"></div><p>No hay clientes registrados.</p></div>';
+    cont.innerHTML = '<div class="estado-vacio"><div class="icono-grande"></div><p>No hay clientes en esta categoría.</p></div>';
     return;
   }
 
-  const clsBadge = { vip: '<span style="font-size:10px;background:rgba(201,168,76,.2);color:#C9A84C;padding:2px 7px;border-radius:4px;font-weight:700">VIP</span>', frecuente: '<span style="font-size:10px;background:rgba(91,155,213,.2);color:#5B9BD5;padding:2px 7px;border-radius:4px;font-weight:700">Frecuente</span>', normal: '' };
+  const clsBadge = { vip: '<span style="font-size:10px;background:rgba(201,168,76,.2);color:#C9A84C;padding:2px 7px;border-radius:4px;font-weight:700">VIP</span>', frecuente: '<span style="font-size:10px;background:rgba(91,155,213,.2);color:#5B9BD5;padding:2px 7px;border-radius:4px;font-weight:700">FRECUENTE</span>', normal: '' };
+  const rolBadge = { aliado: '<span style="font-size:10px;background:rgba(61,220,132,.16);color:#3ddc84;padding:2px 7px;border-radius:4px;font-weight:700">ALIADO</span>', propietario: '<span style="font-size:10px;background:rgba(255,200,61,.16);color:#ffc83d;padding:2px 7px;border-radius:4px;font-weight:700">INVERSIONISTA</span>' };
 
-  cont.innerHTML = lista.map(c => `
+  cont.innerHTML = lista.map(c => {
+    const vs = vehiculosDeSocio(c.id);
+    return `
     <div class="item-card" onclick="abrirModalCliente('${c.id}')" style="cursor:pointer">
       <div style="width:40px;height:40px;border-radius:50%;background:linear-gradient(135deg,var(--dorado),var(--carbon));display:flex;align-items:center;justify-content:center;font-size:16px;font-weight:700;color:#111;flex-shrink:0">
         ${(c.nombre||'?').charAt(0).toUpperCase()}
       </div>
       <div class="item-info" style="flex:1">
-        <div class="item-titulo">${c.nombre} ${clsBadge[c.clasificacion||'normal']||''}</div>
-        <div class="item-detalle">${c.tipo_doc||'CC'} ${c.num_doc||'—'} · ${c.celular||'—'} · ${c.email||'—'}</div>
+        <div class="item-titulo">${c.nombre} ${clsBadge[c.clasificacion||'normal']||''} ${rolesDe(c).map(r => rolBadge[r] || '').join(' ')}</div>
+        <div class="item-detalle">${c.num_doc ? (c.tipo_doc||'CC') + ' ' + c.num_doc : 'Sin documento'} · ${c.celular||'Sin celular'} · ${c.email||'Sin correo'}</div>
         ${c.ciudad ? `<div class="item-detalle" style="margin-top:2px">${c.ciudad}</div>` : ''}
+        ${vs.length ? `<div class="item-detalle" style="margin-top:2px">Vehículos con Car Help: <strong>${vs.map(v => (v.nombre || '') + ' (' + (v.placa || '—') + ')').join(' · ')}</strong></div>` : ''}
       </div>
       <button class="btn-secundario" onclick="event.stopPropagation();abrirModalCliente('${c.id}')" style="font-size:0.72rem;padding:5px 10px">Ver perfil</button>
-    </div>`).join('');
+    </div>`;
+  }).join('');
 }
 
-function filtrarClientes(q) {
-  if (!q) { renderClientes(); return; }
-  const ql = q.toLowerCase();
-  const filtrados = clientesData.filter(c =>
-    (c.nombre||'').toLowerCase().includes(ql) ||
-    (c.num_doc||'').includes(ql) ||
-    (c.celular||'').includes(ql) ||
-    (c.email||'').toLowerCase().includes(ql)
-  );
-  renderClientes(filtrados);
-}
+function filtrarClientes(q) { cliBusqueda = (q || '').toLowerCase(); renderClientes(); }
 
 function setClasificacion(cls) {
   document.getElementById('cli-clasificacion').value = cls;
@@ -10884,6 +10995,14 @@ async function cliSubirDocStorage(campo, clienteId) {
   } catch(e) { return null; }
 }
 
+function cliPintarRoles(roles, clienteId) {
+  ['cliente', 'aliado', 'propietario'].forEach(r => { const el = document.getElementById('cli-rol-' + r); if (el) el.checked = roles.includes(r); });
+  const vs = clienteId ? vehiculosDeSocio(clienteId) : [];
+  document.getElementById('cli-vehiculos-vinculados').innerHTML = vs.length
+    ? `<div style="font-size:0.78rem;color:var(--blanco-suave);margin-bottom:6px">Vehículos vinculados a esta persona</div>` + vs.map(v => `<div class="item-detalle">• <strong>${escCorreo(v.nombre)}</strong> (${escCorreo(v.placa || '—')}) · ${v.procedencia === 'aliado' ? 'Aliado · tarifa por día ' + formatCOP(v.aliadoTarifaDia || 0) : 'Inversionista'}</div>`).join('')
+    : '';
+}
+
 async function abrirModalCliente(id) {
   cliDocArchivos = {};
   document.getElementById('cli-historial-panel').style.display = 'none';
@@ -10906,6 +11025,7 @@ async function abrirModalCliente(id) {
     document.getElementById('cli-fecha-nac').value = '';
     document.getElementById('cli-lic-vence').value = '';
     setClasificacion('normal');
+    cliPintarRoles(['cliente'], null);
   } else {
     // Editar cliente existente
     const c = clientesData.find(x => x.id === id);
@@ -10925,6 +11045,7 @@ async function abrirModalCliente(id) {
     document.getElementById('cli-lic-vence').value = c.licencia_vence || '';
     document.getElementById('cli-notas').value = c.notas || '';
     setClasificacion(c.clasificacion || 'normal');
+    cliPintarRoles(rolesDe(c), c.id);
 
     // Mostrar fotos existentes si tienen URL guardada
     const docs = c.docs_urls || {};
@@ -11019,11 +11140,17 @@ async function guardarCliente() {
 
   const id = document.getElementById('cli-id').value;
   const celular = document.getElementById('cli-celular').value.trim();
+  const numDocForm = document.getElementById('cli-num-doc').value.trim();
+  const previo = id ? clientesData.find(c => c.id === id) : null;
+  const docDB = numDocForm || (previo && String(previo.documento || '').startsWith('PEND-') ? previo.documento : docPlaceholderCliente()); // la columna documento es única y obligatoria
+  let rolesSel = ['cliente', 'aliado', 'propietario'].filter(r => document.getElementById('cli-rol-' + r).checked);
+  if (!rolesSel.length) rolesSel = ['cliente'];
   const datosDB = {
     nombre,
     tipo_doc: document.getElementById('cli-tipo-doc').value,
-    num_doc: document.getElementById('cli-num-doc').value.trim(),
-    documento: document.getElementById('cli-num-doc').value.trim(), // compatibilidad con columna existente
+    num_doc: numDocForm,
+    documento: docDB, // compatibilidad con columna existente
+    roles: rolesSel,
     telefono: celular, // la columna real en Supabase se llama 'telefono', no 'celular'
     email: document.getElementById('cli-email-campo').value.trim(),
     ciudad: document.getElementById('cli-ciudad').value.trim(),
@@ -11035,18 +11162,26 @@ async function guardarCliente() {
     clasificacion: document.getElementById('cli-clasificacion').value,
     notas: document.getElementById('cli-notas').value.trim(),
   };
-  const datos = { ...datosDB, celular }; // el resto de la app usa 'celular' en los objetos locales
+  const datos = { ...datosDB, celular, documento: docDB }; // el resto de la app usa 'celular' en los objetos locales
 
   try {
     let clienteId = id;
     if (id) {
       await sbUpdate('clientes', id, datosDB);
+      // Mantener al día los datos del aliado/inversionista copiados en sus vehículos (liquidaciones y correos los usan)
+      const email = datosDB.email || null;
+      for (const [proc, campos] of [['aliado', { aliado_nombre: nombre, aliado_email: email }], ['propietario', { propietario_nombre: nombre, propietario_email: email }]]) {
+        const vs = vehiculosDeSocio(id).filter(v => v.procedencia === proc);
+        if (!vs.length) continue;
+        await sbFetch(`vehiculos?socio_cliente_id=eq.${id}&procedencia=eq.${proc}`, { method: 'PATCH', body: JSON.stringify(campos) });
+        vs.forEach(v => { if (proc === 'aliado') { v.aliadoNombre = nombre; v.aliadoEmail = email || ''; } else { v.propietarioNombre = nombre; v.propietarioEmail = email || ''; } });
+      }
       const idx = clientesData.findIndex(c => c.id === id);
-      if (idx >= 0) clientesData[idx] = { ...clientesData[idx], ...datos };
+      if (idx >= 0) clientesData[idx] = { ...clientesData[idx], ...datos, num_doc: numDocForm };
     } else {
       const creado = await sbInsert('clientes', datosDB);
       clienteId = creado[0]?.id;
-      clientesData.unshift({ ...datos, id: clienteId });
+      clientesData.unshift({ ...datos, id: clienteId, num_doc: numDocForm });
     }
 
     // Subir documentos al storage
