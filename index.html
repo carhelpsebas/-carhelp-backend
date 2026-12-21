@@ -863,17 +863,17 @@
   </div>
 
   <div class="nav-tabs" id="nav-tabs">
-    <button class="nav-tab" onclick="cambiarVista('inicio', this)">Inicio</button>
-    <button class="nav-tab" onclick="cambiarVista('reservas', this)">Reservas</button>
-    <button class="nav-tab admin-only" onclick="cambiarVista('contabilidad', this)">Contabilidad</button>
-    <button class="nav-tab" onclick="cambiarVista('vehiculos', this)">Vehículos</button>
-    <button class="nav-tab" onclick="cambiarVista('turismo', this)">Turismo VIP</button>
-    <button class="nav-tab" onclick="cambiarVista('seguridad', this)">Seguridad</button>
-    <button class="nav-tab" onclick="cambiarVista('cotizaciones', this)">Cotizaciones</button>
-    <button class="nav-tab" onclick="cambiarVista('clientes', this)">Clientes</button>
-    <button class="nav-tab" onclick="cambiarVista('solicitudes', this)">Solicitudes</button>
-    <button class="nav-tab" onclick="abrirEntregas()">Entregas</button>
-    <button class="nav-tab" onclick="abrirDevolucion()">Devoluciones</button>
+    <button class="nav-tab" data-mod="inicio" onclick="cambiarVista('inicio', this)">Inicio</button>
+    <button class="nav-tab" data-mod="reservas" onclick="cambiarVista('reservas', this)">Reservas</button>
+    <button class="nav-tab" data-mod="contabilidad" onclick="cambiarVista('contabilidad', this)">Contabilidad</button>
+    <button class="nav-tab" data-mod="vehiculos" onclick="cambiarVista('vehiculos', this)">Vehículos</button>
+    <button class="nav-tab" data-mod="turismo" onclick="cambiarVista('turismo', this)">Turismo VIP</button>
+    <button class="nav-tab" data-mod="seguridad" onclick="cambiarVista('seguridad', this)">Seguridad</button>
+    <button class="nav-tab" data-mod="cotizaciones" onclick="cambiarVista('cotizaciones', this)">Cotizaciones</button>
+    <button class="nav-tab" data-mod="clientes" onclick="cambiarVista('clientes', this)">Clientes</button>
+    <button class="nav-tab" data-mod="solicitudes" onclick="cambiarVista('solicitudes', this)">Solicitudes</button>
+    <button class="nav-tab" data-mod="entregas" onclick="abrirEntregas()">Entregas</button>
+    <button class="nav-tab" data-mod="devoluciones" onclick="abrirDevolucion()">Devoluciones</button>
     <button class="nav-tab admin-only" onclick="cambiarVista('usuarios', this)">Usuarios</button>
   </div>
 
@@ -1976,7 +1976,7 @@
       <strong id="ct-mes-label" style="min-width:170px;text-align:center;font-size:1rem"></strong>
       <button class="btn-secundario" onclick="ctCambiarMesCards(1)">▶</button>
       <span style="font-size:0.72rem;color:var(--blanco-suave)">Las tarjetas cuentan las rentas de este mes (por la fecha de la renta)</span>
-      <span style="font-size:0.62rem;color:var(--blanco-suave);margin-left:auto">Versión contable 21/12 18:40</span>
+      <span style="font-size:0.62rem;color:var(--blanco-suave);margin-left:auto">Versión contable 21/12 19:05</span>
     </div>
     <div class="stats-grid">
       <div class="stat-card" style="border-color:rgba(76,175,130,0.3)">
@@ -2168,7 +2168,7 @@
       <div class="panel-body">
         <div class="tabla-wrap">
           <table>
-            <thead><tr><th>Usuario</th><th>Nombre</th><th>Rol</th><th>Acciones</th></tr></thead>
+            <thead><tr><th>Usuario</th><th>Nombre</th><th>Rol</th><th>Módulos con acceso</th><th>Acciones</th></tr></thead>
             <tbody id="tabla-usuarios"></tbody>
           </table>
         </div>
@@ -2414,6 +2414,26 @@
 </div>
 
 <!-- ═══════════════════ MODAL USUARIO ═══════════════════ -->
+<div class="modal-overlay" id="modal-permisos">
+  <div class="modal" style="max-width:520px">
+    <div class="modal-header">
+      <div><div class="modal-titulo" id="perm-titulo">Permisos</div><div style="font-size:0.74rem;color:var(--blanco-suave)">Marque los módulos a los que puede entrar</div></div>
+      <button class="modal-close" onclick="cerrarModal('modal-permisos')">✕</button>
+    </div>
+    <div class="modal-body">
+      <div style="display:flex;gap:8px;margin-bottom:12px">
+        <button type="button" class="btn-secundario" onclick="permMarcarTodos(true)">Marcar todos</button>
+        <button type="button" class="btn-secundario" onclick="permMarcarTodos(false)">Quitar todos</button>
+      </div>
+      <div id="perm-lista"></div>
+      <div style="display:flex;justify-content:flex-end;gap:8px;margin-top:16px">
+        <button type="button" class="btn-secundario" onclick="cerrarModal('modal-permisos')">Cancelar</button>
+        <button type="button" class="btn-primario" onclick="guardarPermisosUsuario()">Guardar permisos</button>
+      </div>
+    </div>
+  </div>
+</div>
+
 <div class="modal-overlay" id="modal-usuario">
   <div class="modal">
     <div class="modal-header">
@@ -3532,17 +3552,16 @@ function iniciarApp() {
   const homeNombreEl = document.getElementById('home-nombre-usuario');
   if (homeNombreEl) homeNombreEl.textContent = sesion.nombre.split(' ')[0];
 
-  document.querySelectorAll('.admin-only').forEach(el => {
-    el.style.display = sesion.rol === 'administrador' ? '' : 'none';
-  });
-
   renderTodo();
+  aplicarPermisosNav();
 }
 
 /* ════════════════════════════════════════════
    NAVEGACION
    ════════════════════════════════════════════ */
 function cambiarVista(id, el) {
+  if (id !== 'usuarios' && MODULOS_APP.some(m => m.id === id) && !tienePermiso(id)) { mostrarToast('No tiene acceso a este módulo', '#E05252'); return; }
+  if (id === 'usuarios' && (!sesion || sesion.rol !== 'administrador')) return;
   document.querySelectorAll('.vista').forEach(v => v.classList.remove('activa'));
   document.getElementById('vista-' + id).classList.add('activa');
   document.querySelectorAll('.nav-tab').forEach(t => t.classList.remove('activo'));
@@ -7035,11 +7054,100 @@ function renderUsuarios() {
       <td>${u.usuario}</td>
       <td>${u.nombre}</td>
       <td><span class="badge-rol badge-${u.rol === 'administrador' ? 'admin' : 'colaborador'}">${u.rol === 'administrador' ? 'Administrador' : 'Colaborador'}</span></td>
-      <td>
+      <td style="font-size:0.74rem;color:var(--blanco-suave);max-width:280px">${u.rol === 'administrador' ? '<span style="color:var(--dorado-suave)">Acceso total</span>' : resumenModulosUsuario(u)}</td>
+      <td style="white-space:nowrap">
+        ${u.rol !== 'administrador' ? `<button class="btn-secundario" style="margin-right:6px" onclick="abrirPermisosUsuario(${idx})">Permisos</button>` : ''}
         ${usuarios.length > 1 ? `<button class="btn-peligro" onclick="eliminarUsuario(${idx})">Eliminar</button>` : '<span style="color:var(--blanco-suave); font-size:0.75rem;">—</span>'}
       </td>
     </tr>
   `).join('');
+}
+
+
+/* ════════════════════════════════════════════
+   PERMISOS POR MÓDULO (palomitas por colaborador)
+   ════════════════════════════════════════════ */
+const MODULOS_APP = [
+  { id: 'inicio',       nombre: 'Inicio',         def: true  },
+  { id: 'reservas',     nombre: 'Reservas',       def: true  },
+  { id: 'contabilidad', nombre: 'Contabilidad',   def: false },
+  { id: 'vehiculos',    nombre: 'Vehículos',      def: true  },
+  { id: 'turismo',      nombre: 'Turismo VIP',    def: true  },
+  { id: 'seguridad',    nombre: 'Seguridad',      def: true  },
+  { id: 'cotizaciones', nombre: 'Cotizaciones',   def: true  },
+  { id: 'clientes',     nombre: 'Clientes',       def: true  },
+  { id: 'solicitudes',  nombre: 'Solicitudes',    def: true  },
+  { id: 'entregas',     nombre: 'Entregas',       def: true  },
+  { id: 'devoluciones', nombre: 'Devoluciones',   def: true  }
+];
+let permUsuarioIdx = null;
+function tienePermiso(mod, u) {
+  u = u || sesion;
+  if (!u) return false;
+  if (u.rol === 'administrador') return true;
+  if (mod === 'usuarios') return false;
+  const p = u.permisos || {};
+  if (typeof p[mod] === 'boolean') return p[mod];
+  return (MODULOS_APP.find(m => m.id === mod) || {}).def !== false;
+}
+function resumenModulosUsuario(u) {
+  const si = MODULOS_APP.filter(m => tienePermiso(m.id, u)).map(m => m.nombre);
+  const no = MODULOS_APP.filter(m => !tienePermiso(m.id, u)).map(m => m.nombre);
+  return (si.length ? '<span style="color:var(--verde-ok)">' + si.join(', ') + '</span>' : 'Ninguno') + (no.length ? '<br><span style="opacity:.75">Sin acceso: ' + no.join(', ') + '</span>' : '');
+}
+// Oculta pestañas y atajos de los módulos sin permiso
+function aplicarPermisosNav() {
+  if (!sesion) return;
+  // La sesión guardada puede estar vieja: se toman los permisos actuales
+  const actual = usuarios.find(x => x.id && x.id === sesion.id) || usuarios.find(x => x.usuario === sesion.usuario);
+  if (actual) { sesion.permisos = actual.permisos; sesion.rol = actual.rol; }
+  document.querySelectorAll('.nav-tab[data-mod]').forEach(b => { b.style.display = tienePermiso(b.dataset.mod) ? '' : 'none'; });
+  const us = document.querySelector('.nav-tab.admin-only'); if (us) us.style.display = sesion.rol === 'administrador' ? '' : 'none';
+  const mapa = { "cambiarVistaPorId('contabilidad')": 'contabilidad', "cambiarVistaPorId('vehiculos')": 'vehiculos', 'abrirEntregas()': 'entregas', 'abrirDevolucion()': 'devoluciones' };
+  document.querySelectorAll('.accion-directa-card, .btn-secundario[onclick], .btn-primario[onclick]').forEach(el => {
+    const oc = el.getAttribute('onclick') || '';
+    for (const k in mapa) if (oc.includes(k)) { el.style.display = tienePermiso(mapa[k]) ? '' : 'none'; }
+  });
+  // Si está parado en un módulo que ya no puede ver, se pasa al primero permitido
+  const act = document.querySelector('.vista.activa');
+  const idAct = act ? act.id.replace('vista-', '') : '';
+  if (idAct && idAct !== 'usuarios' && MODULOS_APP.some(m => m.id === idAct) && !tienePermiso(idAct)) {
+    const primero = MODULOS_APP.find(m => tienePermiso(m.id) && !['entregas','devoluciones'].includes(m.id));
+    if (primero) cambiarVistaPorId(primero.id);
+  }
+}
+function abrirPermisosUsuario(idx) {
+  const u = usuarios[idx]; if (!u) return;
+  permUsuarioIdx = idx;
+  document.getElementById('perm-titulo').textContent = 'Permisos de ' + u.nombre;
+  document.getElementById('perm-lista').innerHTML = MODULOS_APP.map(m => `
+    <label style="display:flex;align-items:center;gap:12px;padding:10px 12px;border:1px solid rgba(255,255,255,0.14);border-radius:8px;margin-bottom:6px;cursor:pointer">
+      <input type="checkbox" class="perm-chk" data-mod="${m.id}" ${tienePermiso(m.id, u) ? 'checked' : ''} style="width:20px;height:20px;accent-color:#d4af37;cursor:pointer">
+      <span style="font-weight:600;font-size:0.9rem">${m.nombre}</span>
+    </label>`).join('');
+  abrirModal('modal-permisos');
+}
+function permMarcarTodos(v) { document.querySelectorAll('#perm-lista .perm-chk').forEach(c => c.checked = v); }
+async function guardarPermisosUsuario() {
+  const u = usuarios[permUsuarioIdx]; if (!u) return;
+  const permisos = Object.assign({}, u.permisos || {});
+  document.querySelectorAll('#perm-lista .perm-chk').forEach(c => { permisos[c.dataset.mod] = c.checked; });
+  permisos.usuarios = false;
+  try {
+    let id = u.id;
+    if (!id) { const d = await sbSelect('colaboradores', `&usuario_login=eq.${encodeURIComponent(u.usuario)}`); id = d[0] && d[0].id; }
+    if (!id) throw new Error('Usuario no encontrado en la base de datos');
+    await sbUpdate('colaboradores', id, { permisos });
+    u.permisos = permisos;
+    lsSet('carhelp:usuarios', usuarios);
+    cerrarModal('modal-permisos');
+    renderUsuarios();
+    if (sesion && sesion.usuario === u.usuario) aplicarPermisosNav();
+    mostrarToast('Permisos guardados');
+  } catch (e) {
+    console.error(e);
+    mostrarToast('No se pudo guardar: ' + e.message, '#E05252');
+  }
 }
 
 function abrirModalUsuario() {
@@ -7074,7 +7182,8 @@ async function guardarUsuario() {
       usuario_login: usuario,
       password_hash: pass,
       rol: rol === 'administrador' ? 'administrador' : 'colaborador',
-      activo: true
+      activo: true,
+      permisos: Object.fromEntries(MODULOS_APP.map(m => [m.id, m.def]).concat([['usuarios', false]]))
     });
     mostrarToast('Usuario creado en Supabase');
   } catch(e) {
@@ -7169,6 +7278,7 @@ const EP_ZONES = [
 ];
 
 function abrirEntregas() {
+  if (!tienePermiso('entregas')) { mostrarToast('No tiene acceso a este módulo', '#E05252'); return; }
   document.getElementById('entrega-overlay').classList.add('visible');
   epGo('ep-ordenes');
   epCargarOrdenes();
@@ -10458,6 +10568,7 @@ let dvDanos = [];
 let dvFuelSalida = 0;
 
 function abrirDevolucion() {
+  if (!tienePermiso('devoluciones')) { mostrarToast('No tiene acceso a este módulo', '#E05252'); return; }
   document.getElementById('devolucion-overlay').classList.add('visible');
   dvGo('dv-ordenes');
   dvCargarOrdenes();
@@ -11436,6 +11547,7 @@ async function actualizarRentasEnCurso() {
     await cargarDatos();
     if (sesion) {
       renderTodo();
+      aplicarPermisosNav();
       // Si el usuario ya está en Contabilidad, rearmar las liquidaciones con los datos recién cargados
       const ctl = document.getElementById('ct-liquidaciones');
       if (ctl && ctl.offsetParent !== null) { try { renderResumenHoy(); } catch (e) {} renderLiquidaciones(); }
