@@ -811,6 +811,45 @@
 .semaforo i.r.on{background:#ff4d4d;box-shadow:0 0 7px 2px rgba(255,77,77,.75)}
 .semaforo i.a.on{background:#ffc83d;box-shadow:0 0 7px 2px rgba(255,200,61,.75)}
 .semaforo i.v.on{background:#3ddc84;box-shadow:0 0 7px 2px rgba(61,220,132,.75)}
+
+  /* ── Panel de actividades del colaborador (Inicio) ── */
+  #inicio-colab { max-width: 860px; margin: 0 auto; padding: 8px 4px 48px; }
+  .mi-eyebrow { font-size: 0.7rem; letter-spacing: .22em; text-transform: uppercase; color: var(--dorado); }
+  .mi-saludo { font-family: var(--font-display); font-size: 2.3rem; font-weight: 400; margin: 8px 0 6px; color: var(--blanco); }
+  .mi-saludo span { color: var(--dorado-suave); font-style: italic; }
+  .mi-resumen { color: var(--blanco-suave); font-size: 0.95rem; font-weight: 300; }
+  .mi-cifras { display: flex; margin: 34px 0 40px; border-top: 1px solid rgba(201,168,76,0.25); border-bottom: 1px solid rgba(201,168,76,0.25); }
+  .mi-cifra { flex: 1; padding: 20px 0; text-align: center; }
+  .mi-cifra + .mi-cifra { border-left: 1px solid rgba(201,168,76,0.18); }
+  .mi-cifra b { display: block; font-family: var(--font-display); font-size: 2.4rem; font-weight: 400; color: var(--blanco); line-height: 1; }
+  .mi-cifra small { display: block; margin-top: 8px; font-size: 0.66rem; letter-spacing: .18em; text-transform: uppercase; color: var(--blanco-suave); }
+  .mi-cifra.alerta b { color: #ff6b6b; }
+  .mi-seccion { font-size: 0.7rem; letter-spacing: .22em; text-transform: uppercase; color: var(--dorado); margin: 0 0 16px; display: flex; align-items: center; gap: 14px; }
+  .mi-seccion::after { content: ''; flex: 1; height: 1px; background: linear-gradient(90deg, rgba(201,168,76,0.35), transparent); }
+  .mi-linea { position: relative; margin-left: 6px; padding-left: 26px; border-left: 1px solid rgba(201,168,76,0.28); margin-bottom: 40px; }
+  .mi-ent { position: relative; padding: 4px 0 22px; cursor: pointer; }
+  .mi-ent::before { content: ''; position: absolute; left: -32px; top: 10px; width: 11px; height: 11px; border-radius: 50%; background: var(--negro); border: 1px solid var(--dorado); }
+  .mi-ent.hecha::before { background: var(--verde-ok); border-color: var(--verde-ok); }
+  .mi-ent.hecha { opacity: .55; }
+  .mi-hora { font-family: var(--font-display); font-size: 1.35rem; color: var(--dorado-suave); }
+  .mi-ent-nombre { color: var(--blanco); font-size: 1rem; margin-top: 2px; }
+  .mi-ent-sub { color: var(--blanco-suave); font-size: 0.82rem; font-weight: 300; margin-top: 2px; }
+  .mi-ent-acc { margin-top: 8px; font-size: 0.74rem; letter-spacing: .08em; }
+  .mi-ent-acc a, .mi-ent-acc span.lnk { color: var(--dorado); text-decoration: none; margin-right: 18px; cursor: pointer; border-bottom: 1px solid rgba(201,168,76,0.35); padding-bottom: 1px; }
+  .mi-tarea { display: flex; align-items: flex-start; gap: 16px; padding: 14px 0; border-bottom: 1px solid rgba(255,255,255,0.07); }
+  .mi-check { width: 22px; height: 22px; border-radius: 50%; border: 1px solid var(--dorado); background: transparent; flex-shrink: 0; margin-top: 2px; cursor: pointer; padding: 0; transition: background .2s, box-shadow .2s; }
+  .mi-check:hover { background: rgba(201,168,76,0.25); box-shadow: 0 0 10px rgba(201,168,76,0.35); }
+  .mi-check.venc { border-color: #ff6b6b; }
+  .mi-t-tit { color: var(--blanco); font-size: 0.98rem; }
+  .mi-t-sub { color: var(--blanco-suave); font-size: 0.8rem; font-weight: 300; margin-top: 3px; line-height: 1.45; }
+  .mi-t-sub .venc { color: #ff8585; }
+  .mi-grupo { cursor: pointer; }
+  .mi-grupo .mi-t-cant { margin-left: auto; color: var(--dorado); font-size: 0.78rem; letter-spacing: .08em; white-space: nowrap; align-self: center; }
+  .mi-sub { margin-left: 38px; }
+  .mi-vacio { color: var(--blanco-suave); font-weight: 300; font-size: 0.9rem; padding: 6px 0 30px; font-style: italic; }
+  .mi-pie { text-align: center; margin-top: 30px; }
+  .mi-pie span { color: var(--dorado); font-size: 0.78rem; letter-spacing: .16em; text-transform: uppercase; cursor: pointer; border-bottom: 1px solid rgba(201,168,76,0.35); padding-bottom: 3px; }
+  @media (max-width: 600px) { .mi-saludo { font-size: 1.8rem; } .mi-cifra b { font-size: 1.9rem; } }
 </style>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/html2pdf.js/0.10.1/html2pdf.bundle.min.js"></script>
 </head>
@@ -880,6 +919,7 @@
 
   <!-- ═══ VISTA: INICIO ═══ -->
   <div class="vista activa" id="vista-inicio">
+    <div id="inicio-colab" style="display:none"></div>
     <div class="home-header">
       <div class="home-header-eyebrow">Panel de gestión</div>
       <div class="home-header-titulo">Bienvenido de nuevo, <span id="home-nombre-usuario">—</span></div>
@@ -1977,7 +2017,7 @@
       <strong id="ct-mes-label" style="min-width:170px;text-align:center;font-size:1rem"></strong>
       <button class="btn-secundario" onclick="ctCambiarMesCards(1)">▶</button>
       <span style="font-size:0.72rem;color:var(--blanco-suave)">Las tarjetas cuentan las rentas de este mes (por la fecha de la renta)</span>
-      <span style="font-size:0.62rem;color:var(--blanco-suave);margin-left:auto">Versión contable 21/12 19:40</span>
+      <span style="font-size:0.62rem;color:var(--blanco-suave);margin-left:auto">Versión contable 21/12 20:10</span>
     </div>
     <div class="stats-grid">
       <div class="stat-card" style="border-color:rgba(76,175,130,0.3)">
@@ -7178,6 +7218,7 @@ function tarCambiarColab(v) { tarColab = v; tarRender(); }
 
 function tarRender() {
   const hoy = tarHoy();
+  if (!tarFecha) tarFecha = hoy;
   document.getElementById('tar-fecha').value = tarFecha;
   const esHoy = tarFecha === hoy;
   document.getElementById('tar-fecha-txt').textContent = (esHoy ? 'HOY · ' : '') + tarFechaLarga(tarFecha);
@@ -7258,6 +7299,7 @@ function tarRender() {
   const hechasAbierto = tarAbiertos.has('__hechas');
   const html = orden.map(k => filaGrupo(grupos[k])).join('') +
     (hechas.length ? `<div class="item-card" style="cursor:pointer;opacity:.85;border-left:4px solid #3ddc84" onclick="tarToggleGrupo('__hechas')"><div class="item-info" style="flex:1;text-align:left;min-width:0"><div class="item-titulo">Hechas</div></div><span class="estado-pill" style="border-color:#3ddc84;color:#3ddc84">${hechasAbierto ? '▲' : '▼'} ${hechas.length}</span></div>` + (hechasAbierto ? hechas.map(t => fila(t, 'hecha')).join('') : '') : '');
+  miDiaRender();
   document.getElementById('tar-lista').innerHTML = html || '<div class="estado-vacio"><p>No hay tareas para este día.</p></div>';
 }
 
@@ -7329,6 +7371,94 @@ async function guardarTarea() {
   } catch (e) { console.error(e); mostrarToast('No se pudo crear: ' + e.message, '#E05252'); }
 }
 
+
+/* ════════════════════════════════════════════
+   INICIO DEL COLABORADOR: panel de actividades
+   ════════════════════════════════════════════ */
+const miAbiertos = new Set();
+function miToggle(k) { k = decodeURIComponent(k); if (miAbiertos.has(k)) miAbiertos.delete(k); else miAbiertos.add(k); miDiaRender(); }
+async function miDiaIniciar() {
+  const cont = document.getElementById('inicio-colab');
+  if (!cont || !sesion) return;
+  const esColab = sesion.rol !== 'administrador';
+  Array.from(document.getElementById('vista-inicio').children).forEach(el => {
+    el.style.display = el.id === 'inicio-colab' ? (esColab ? '' : 'none') : (esColab ? 'none' : '');
+  });
+  if (!esColab) return;
+  await tarCargar();
+  miDiaRender();
+}
+function miDiaRender() {
+  const cont = document.getElementById('inicio-colab');
+  if (!cont || cont.style.display === 'none' || !sesion) return;
+  const hoy = tarHoy();
+  const hora = parseInt(new Date().toLocaleString('en-US', { hour: 'numeric', hour12: false, timeZone: 'America/Bogota' }), 10);
+  const saludo = hora < 12 ? 'Buenos días' : hora < 19 ? 'Buenas tardes' : 'Buenas noches';
+  const nombre = (sesion.nombre || '').split(' ')[0];
+  const E = escCorreo;
+  const ents = reservas.filter(r => r.fecha_inicio === hoy && r.estado !== 'finalizada').sort((a, b) => (a.hora_inicio || '').localeCompare(b.hora_inicio || ''));
+  const mias = tareas.filter(t => t.asignado_a === sesion.id || !t.asignado_a);
+  const pendHoy = mias.filter(t => t.fecha === hoy && t.estado !== 'hecha');
+  const venc = mias.filter(t => t.fecha < hoy && t.estado !== 'hecha');
+  const porEntregar = ents.filter(r => r.estado !== 'entregado').length;
+  const nPend = pendHoy.length + venc.length;
+  const resumen = (porEntregar || nPend) ? `Hoy tiene ${porEntregar} entrega${porEntregar === 1 ? '' : 's'} por hacer y ${nPend} tarea${nPend === 1 ? '' : 's'} pendiente${nPend === 1 ? '' : 's'}.` : 'No tiene pendientes por ahora. Buen trabajo.';
+
+  const entHtml = ents.length ? ents.map(r => {
+    const hecha = r.estado === 'entregado';
+    const tel = String(r.celular || '').replace(/\D/g, '');
+    const wa = tel ? 'https://wa.me/' + (tel.length === 10 ? '57' + tel : tel) : '';
+    return `<div class="mi-ent ${hecha ? 'hecha' : ''}" onclick="abrirResumenRenta('${r.id}')">
+      <div class="mi-hora">${E(r.hora_inicio || '--:--')}${hecha ? ' · entregado' : ''}</div>
+      <div class="mi-ent-nombre">${E(r.nombre)}</div>
+      <div class="mi-ent-sub">${E(r.vehiculo)} ${E(r.placa || '')} · devuelve ${fmtFechaHora(r.fecha_fin, r.hora_fin)}</div>
+      <div class="mi-ent-acc" onclick="event.stopPropagation()">
+        ${wa ? `<a href="${wa}" target="_blank" rel="noopener">WhatsApp</a>` : ''}
+        ${(!hecha && tienePermiso('entregas')) ? `<span class="lnk" onclick="abrirEntregas()">Entregar</span>` : ''}
+      </div></div>`;
+  }).join('') : '<div class="mi-vacio">No hay entregas programadas para hoy.</div>';
+
+  const detalleTarea = (t, esVenc, enGrupo) => {
+    const v = vehiculos.find(x => x.id === t.vehiculo_id);
+    const dias = esVenc ? Math.round((new Date(hoy) - new Date(t.fecha)) / 86400000) : 0;
+    return `<div class="mi-tarea">
+      <button class="mi-check ${esVenc ? 'venc' : ''}" title="Marcar como hecha" onclick="tarMarcar('${t.id}',{checked:false})"></button>
+      <div style="flex:1;min-width:0"><div class="mi-t-tit">${enGrupo && v ? E(v.nombre) + ' · ' + E(v.placa || '') : E(t.titulo)}</div>
+      <div class="mi-t-sub">${(!enGrupo && v) ? E(v.nombre) + ' · ' + E(v.placa || '') : ''}${(t.detalle && !enGrupo) ? (v ? ' — ' : '') + E(t.detalle) : ''}${esVenc ? `<br><span class="venc">Pendiente desde hace ${dias} día(s)</span>` : ''}</div></div></div>`;
+  };
+  const grupos = {}, orden = [];
+  venc.map(t => [t, true]).concat(pendHoy.map(t => [t, false])).forEach(([t, v]) => {
+    const k = t.titulo + '|' + v;
+    if (!grupos[k]) { grupos[k] = { k, v, items: [] }; orden.push(k); }
+    grupos[k].items.push(t);
+  });
+  const tarHtml = orden.length ? orden.map(k => {
+    const g = grupos[k];
+    if (g.items.length === 1) return detalleTarea(g.items[0], g.v);
+    const ab = miAbiertos.has(g.k);
+    const kk = encodeURIComponent(g.k).replace(/'/g, '%27');
+    return `<div class="mi-tarea mi-grupo" onclick="miToggle('${kk}')"><span class="mi-check ${g.v ? 'venc' : ''}" style="cursor:pointer;opacity:.5"></span>
+      <div><div class="mi-t-tit">${E(g.items[0].titulo)}</div><div class="mi-t-sub">${g.v ? '<span class="venc">Pendientes de días anteriores</span>' : 'Varios vehículos'}</div></div>
+      <div class="mi-t-cant">${g.items.length} vehículos ${ab ? '▴' : '▾'}</div></div>` +
+      (ab ? `<div class="mi-sub">${g.items.map(t => detalleTarea(t, g.v, true)).join('')}</div>` : '');
+  }).join('') : '<div class="mi-vacio">Todo al día. No tiene tareas pendientes.</div>';
+
+  cont.innerHTML = `
+    <div class="mi-eyebrow">${E(tarFechaLarga(hoy))}</div>
+    <div class="mi-saludo">${saludo}, <span>${E(nombre)}</span></div>
+    <div class="mi-resumen">${resumen}</div>
+    <div class="mi-cifras">
+      <div class="mi-cifra"><b>${porEntregar}</b><small>Entregas</small></div>
+      <div class="mi-cifra"><b>${nPend}</b><small>Tareas</small></div>
+      <div class="mi-cifra ${venc.length ? 'alerta' : ''}"><b>${venc.length}</b><small>Atrasadas</small></div>
+    </div>
+    <div class="mi-seccion">Entregas de hoy</div>
+    <div class="mi-linea">${entHtml}</div>
+    <div class="mi-seccion">Rutina</div>
+    <div>${tarHtml}</div>
+    ${tienePermiso('tareas') ? '<div class="mi-pie"><span onclick="cambiarVistaPorId(\'tareas\')">Ver todas mis tareas</span></div>' : ''}`;
+}
+
 /* ════════════════════════════════════════════
    PERMISOS POR MÓDULO (palomitas por colaborador)
    ════════════════════════════════════════════ */
@@ -7375,6 +7505,7 @@ function aplicarPermisosNav() {
     for (const k in mapa) if (oc.includes(k)) { el.style.display = tienePermiso(mapa[k]) ? '' : 'none'; }
   });
   // Si está parado en un módulo que ya no puede ver, se pasa al primero permitido
+  miDiaIniciar();
   const act = document.querySelector('.vista.activa');
   const idAct = act ? act.id.replace('vista-', '') : '';
   if (idAct && idAct !== 'usuarios' && MODULOS_APP.some(m => m.id === idAct) && !tienePermiso(idAct)) {
