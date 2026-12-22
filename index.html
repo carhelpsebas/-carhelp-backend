@@ -927,6 +927,13 @@
     </div>
 
     <div class="accion-directa-grid">
+      <div class="accion-directa-card" id="mi-card-act" style="display:none" onclick="miAbrirPanel()">
+        <div class="accion-directa-icono" id="mi-card-badge" style="font-size:1.1rem">✓</div>
+        <div>
+          <div class="accion-directa-texto-titulo">Mis actividades</div>
+          <div class="accion-directa-texto-sub" id="mi-card-sub">Entregas del día y tareas</div>
+        </div>
+      </div>
       <div class="accion-directa-card" onclick="abrirSelectorServicioReserva()">
         <div class="accion-directa-icono">+</div>
         <div>
@@ -2017,7 +2024,7 @@
       <strong id="ct-mes-label" style="min-width:170px;text-align:center;font-size:1rem"></strong>
       <button class="btn-secundario" onclick="ctCambiarMesCards(1)">▶</button>
       <span style="font-size:0.72rem;color:var(--blanco-suave)">Las tarjetas cuentan las rentas de este mes (por la fecha de la renta)</span>
-      <span style="font-size:0.62rem;color:var(--blanco-suave);margin-left:auto">Versión contable 21/12 20:10</span>
+      <span style="font-size:0.62rem;color:var(--blanco-suave);margin-left:auto">Versión contable 22/12 08:20</span>
     </div>
     <div class="stats-grid">
       <div class="stat-card" style="border-color:rgba(76,175,130,0.3)">
@@ -7378,19 +7385,34 @@ async function guardarTarea() {
 const miAbiertos = new Set();
 function miToggle(k) { k = decodeURIComponent(k); if (miAbiertos.has(k)) miAbiertos.delete(k); else miAbiertos.add(k); miDiaRender(); }
 async function miDiaIniciar() {
-  const cont = document.getElementById('inicio-colab');
-  if (!cont || !sesion) return;
+  if (!sesion) return;
   const esColab = sesion.rol !== 'administrador';
-  Array.from(document.getElementById('vista-inicio').children).forEach(el => {
-    el.style.display = el.id === 'inicio-colab' ? (esColab ? '' : 'none') : (esColab ? 'none' : '');
-  });
-  if (!esColab) return;
+  const card = document.getElementById('mi-card-act');
+  if (card) card.style.display = esColab ? '' : 'none';
+  if (!esColab) { miCerrarPanel(); return; }
   await tarCargar();
   miDiaRender();
 }
+// Al tocar la casilla se abre el panel de actividades; el Inicio de siempre queda intacto
+function miAbrirPanel() {
+  Array.from(document.getElementById('vista-inicio').children).forEach(el => { el.style.display = el.id === 'inicio-colab' ? '' : 'none'; });
+  miDiaRender();
+  window.scrollTo({ top: 0 });
+}
+function miCerrarPanel() {
+  Array.from(document.getElementById('vista-inicio').children).forEach(el => { el.style.display = el.id === 'inicio-colab' ? 'none' : ''; });
+  const card = document.getElementById('mi-card-act');
+  if (card && sesion) card.style.display = sesion.rol !== 'administrador' ? '' : 'none';
+}
+function miActualizarCard(porEntregar, nPend, nVenc) {
+  const sub = document.getElementById('mi-card-sub');
+  if (sub) sub.textContent = (porEntregar || nPend) ? `${porEntregar} entrega${porEntregar === 1 ? '' : 's'} hoy · ${nPend} tarea${nPend === 1 ? '' : 's'}${nVenc ? ' (' + nVenc + ' atrasada' + (nVenc === 1 ? '' : 's') + ')' : ''}` : 'Todo al día';
+  const bd = document.getElementById('mi-card-badge');
+  if (bd) { bd.textContent = (porEntregar + nPend) || '✓'; bd.style.color = '#1a1405'; bd.style.fontWeight = '800'; }
+}
 function miDiaRender() {
   const cont = document.getElementById('inicio-colab');
-  if (!cont || cont.style.display === 'none' || !sesion) return;
+  if (!cont || !sesion || sesion.rol === 'administrador') return;
   const hoy = tarHoy();
   const hora = parseInt(new Date().toLocaleString('en-US', { hour: 'numeric', hour12: false, timeZone: 'America/Bogota' }), 10);
   const saludo = hora < 12 ? 'Buenos días' : hora < 19 ? 'Buenas tardes' : 'Buenas noches';
@@ -7402,6 +7424,7 @@ function miDiaRender() {
   const venc = mias.filter(t => t.fecha < hoy && t.estado !== 'hecha');
   const porEntregar = ents.filter(r => r.estado !== 'entregado').length;
   const nPend = pendHoy.length + venc.length;
+  miActualizarCard(porEntregar, nPend, venc.length);
   const resumen = (porEntregar || nPend) ? `Hoy tiene ${porEntregar} entrega${porEntregar === 1 ? '' : 's'} por hacer y ${nPend} tarea${nPend === 1 ? '' : 's'} pendiente${nPend === 1 ? '' : 's'}.` : 'No tiene pendientes por ahora. Buen trabajo.';
 
   const entHtml = ents.length ? ents.map(r => {
@@ -7444,6 +7467,7 @@ function miDiaRender() {
   }).join('') : '<div class="mi-vacio">Todo al día. No tiene tareas pendientes.</div>';
 
   cont.innerHTML = `
+    <div class="mi-pie" style="text-align:left;margin:0 0 22px"><span onclick="miCerrarPanel()">← Volver al inicio</span></div>
     <div class="mi-eyebrow">${E(tarFechaLarga(hoy))}</div>
     <div class="mi-saludo">${saludo}, <span>${E(nombre)}</span></div>
     <div class="mi-resumen">${resumen}</div>
