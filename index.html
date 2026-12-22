@@ -874,6 +874,7 @@
     <button class="nav-tab" data-mod="solicitudes" onclick="cambiarVista('solicitudes', this)">Solicitudes</button>
     <button class="nav-tab" data-mod="entregas" onclick="abrirEntregas()">Entregas</button>
     <button class="nav-tab" data-mod="devoluciones" onclick="abrirDevolucion()">Devoluciones</button>
+    <button class="nav-tab" data-mod="tareas" onclick="cambiarVista('tareas', this)">Tareas</button>
     <button class="nav-tab admin-only" onclick="cambiarVista('usuarios', this)">Usuarios</button>
   </div>
 
@@ -1976,7 +1977,7 @@
       <strong id="ct-mes-label" style="min-width:170px;text-align:center;font-size:1rem"></strong>
       <button class="btn-secundario" onclick="ctCambiarMesCards(1)">▶</button>
       <span style="font-size:0.72rem;color:var(--blanco-suave)">Las tarjetas cuentan las rentas de este mes (por la fecha de la renta)</span>
-      <span style="font-size:0.62rem;color:var(--blanco-suave);margin-left:auto">Versión contable 21/12 19:05</span>
+      <span style="font-size:0.62rem;color:var(--blanco-suave);margin-left:auto">Versión contable 21/12 19:40</span>
     </div>
     <div class="stats-grid">
       <div class="stat-card" style="border-color:rgba(76,175,130,0.3)">
@@ -2150,6 +2151,35 @@
       </div>
     </div>
 
+  </div>
+
+  <!-- ═══ VISTA: TAREAS (mi día de cada colaborador) ═══ -->
+  <div class="vista" id="vista-tareas">
+    <div class="home-header">
+      <div class="home-header-eyebrow">Mi día</div>
+      <div class="home-header-titulo">Tareas y <span>entregas</span></div>
+      <div class="home-header-sub" id="tar-sub">Lo que hay que hacer hoy</div>
+    </div>
+    <div class="panel" style="margin-bottom:16px">
+      <div class="panel-body" style="display:flex;gap:10px;align-items:center;flex-wrap:wrap">
+        <button class="btn-secundario" onclick="tarMoverDia(-1)">◀</button>
+        <button class="btn-secundario" onclick="tarIrHoy()">Hoy</button>
+        <button class="btn-secundario" onclick="tarMoverDia(1)">▶</button>
+        <input type="date" id="tar-fecha" onchange="tarCambiarFecha(this.value)" style="padding:8px 10px;border-radius:8px;background:#141414;color:#fff;border:1px solid rgba(255,255,255,0.2)">
+        <span id="tar-fecha-txt" style="font-weight:700;color:var(--dorado-suave)"></span>
+        <span style="flex:1"></span>
+        <select id="tar-colab" class="admin-only-tar" onchange="tarCambiarColab(this.value)" style="display:none;padding:8px 10px;border-radius:8px;background:#141414;color:#fff;border:1px solid rgba(255,255,255,0.2)"></select>
+        <button class="btn-primario admin-only-tar" id="tar-btn-nueva" style="display:none" onclick="abrirModalTarea()">+ Nueva tarea</button>
+      </div>
+    </div>
+    <div class="panel" style="margin-bottom:16px">
+      <div class="panel-header"><div class="panel-titulo-wrap"><div><div class="panel-titulo">Entregas del día</div><div class="panel-sub" id="tar-ent-sub"></div></div></div></div>
+      <div class="panel-body" id="tar-entregas"></div>
+    </div>
+    <div class="panel">
+      <div class="panel-header"><div class="panel-titulo-wrap"><div><div class="panel-titulo">Tareas de rutina</div><div class="panel-sub" id="tar-sub2"></div></div></div></div>
+      <div class="panel-body" id="tar-lista"></div>
+    </div>
   </div>
 
   <!-- ═══ VISTA: USUARIOS (solo admin) ═══ -->
@@ -2414,6 +2444,40 @@
 </div>
 
 <!-- ═══════════════════ MODAL USUARIO ═══════════════════ -->
+<div class="modal-overlay" id="modal-tarea">
+  <div class="modal" style="max-width:520px;max-height:92vh;overflow-y:auto">
+    <div class="modal-header"><div class="modal-titulo">Nueva tarea</div><button class="modal-close" onclick="cerrarModal('modal-tarea')">✕</button></div>
+    <div class="modal-body">
+      <div class="form-grupo"><label>Tipo de tarea</label><select id="t_tipo" onchange="tarPlantilla()"></select></div>
+      <div class="form-grupo"><label>Título</label><input type="text" id="t_titulo"></div>
+      <div class="form-grupo"><label>Qué hay que revisar (opcional)</label><textarea id="t_detalle" rows="3"></textarea></div>
+      <div class="form-grupo"><label>Vehículo</label><select id="t_vehiculo"></select></div>
+      <div class="form-grupo"><label>Asignar a</label><select id="t_asignado"></select></div>
+      <div class="form-grupo"><label>Fecha</label><input type="date" id="t_fecha"></div>
+      <div class="form-grupo"><label>¿Se repite?</label>
+        <select id="t_repetir"><option value="ninguna">No, una sola vez</option><option value="diaria">Cada día</option><option value="semanal">Cada semana</option><option value="quincenal">Cada 15 días</option><option value="mensual">Cada mes</option></select>
+        <div style="font-size:0.72rem;color:var(--blanco-suave);margin-top:4px">Al marcarla como hecha, la app crea sola la siguiente.</div></div>
+      <div style="display:flex;justify-content:flex-end;gap:8px;margin-top:14px">
+        <button class="btn-secundario" onclick="cerrarModal('modal-tarea')">Cancelar</button>
+        <button class="btn-primario" id="t_guardar" onclick="guardarTarea()">Crear tarea</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<div class="modal-overlay" id="modal-tarea-cierre">
+  <div class="modal" style="max-width:460px">
+    <div class="modal-header"><div><div class="modal-titulo">Marcar como hecha</div><div style="font-size:0.76rem;color:var(--blanco-suave)" id="tc-titulo"></div></div><button class="modal-close" onclick="cerrarModal('modal-tarea-cierre')">✕</button></div>
+    <div class="modal-body">
+      <div class="form-grupo"><label>Observación (opcional)</label><textarea id="tc-nota" rows="3" placeholder="Ej: falta el triángulo / tiene 1 fotomulta por $..."></textarea></div>
+      <div style="display:flex;justify-content:flex-end;gap:8px;margin-top:10px">
+        <button class="btn-secundario" onclick="cerrarModal('modal-tarea-cierre')">Cancelar</button>
+        <button class="btn-primario" onclick="confirmarTareaHecha()">✔ Hecha</button>
+      </div>
+    </div>
+  </div>
+</div>
+
 <div class="modal-overlay" id="modal-permisos">
   <div class="modal" style="max-width:520px">
     <div class="modal-header">
@@ -3568,6 +3632,7 @@ function cambiarVista(id, el) {
   el.classList.add('activo');
   if (id === 'solicitudes') cargarSolicitudes();
   if (id === 'contabilidad') abrirContabilidad();
+  if (id === 'tareas') abrirTareas();
 }
 function cambiarVistaPorId(id) {
   const btn = Array.from(document.querySelectorAll('.nav-tab')).find(b => b.getAttribute('onclick').includes(`'${id}'`));
@@ -7064,6 +7129,206 @@ function renderUsuarios() {
 }
 
 
+
+/* ════════════════════════════════════════════
+   TAREAS / MI DÍA DEL COLABORADOR
+   ════════════════════════════════════════════ */
+let tareas = [];
+let tarFecha = '';
+let tarColab = '';
+let tarCierreId = null;
+const tarAbiertos = new Set();
+function tarToggleGrupo(k) { k = decodeURIComponent(k); if (tarAbiertos.has(k)) tarAbiertos.delete(k); else tarAbiertos.add(k); tarRender(); }
+const TAREAS_TIPOS = {
+  kit_carretera: { nombre: 'Kit de carretera',        titulo: 'Revisar kit de carretera', detalle: 'Extintor vigente, botiquín, 2 señales triangulares, gato y llave de cruz, linterna, cables de pasacorriente, llanta de repuesto.' },
+  fotomultas:    { nombre: 'Fotomultas (SIMIT)',       titulo: 'Consultar fotomultas del vehículo', detalle: 'Consultar placa en SIMIT y reportar si hay comparendos o multas.' },
+  niveles:       { nombre: 'Niveles',                  titulo: 'Revisar niveles (aceite, agua, frenos)', detalle: 'Aceite, refrigerante, líquido de frenos y limpiaparabrisas.' },
+  llantas:       { nombre: 'Llantas',                  titulo: 'Revisar presión y estado de llantas', detalle: 'Presión, desgaste y llanta de repuesto.' },
+  lavado:        { nombre: 'Lavado',                   titulo: 'Lavado y aspirado', detalle: '' },
+  documentos:    { nombre: 'Documentos',               titulo: 'Verificar SOAT, tecnomecánica y tarjeta de propiedad', detalle: 'Revisar fechas de vencimiento.' },
+  otra:          { nombre: 'Otra tarea',               titulo: '', detalle: '' }
+};
+function tarHoy() { return new Date().toLocaleDateString('en-CA', { timeZone: 'America/Bogota' }); }
+function tarSumar(iso, n) { const d = new Date(iso + 'T12:00:00Z'); d.setUTCDate(d.getUTCDate() + n); return d.toISOString().slice(0, 10); }
+function tarSumarMes(iso) { const d = new Date(iso + 'T12:00:00Z'); d.setUTCMonth(d.getUTCMonth() + 1); return d.toISOString().slice(0, 10); }
+function tarFechaLarga(iso) {
+  const d = new Date(iso + 'T12:00:00Z');
+  return d.toLocaleDateString('es-CO', { weekday: 'long', day: 'numeric', month: 'long', timeZone: 'UTC' });
+}
+function tarEsAdmin() { return sesion && sesion.rol === 'administrador'; }
+function tarNombreColab(id) { const u = usuarios.find(x => x.id === id); return u ? u.nombre : '—'; }
+async function abrirTareas() {
+  if (!tarFecha) tarFecha = tarHoy();
+  if (!tarColab) tarColab = tarEsAdmin() ? '' : (sesion && sesion.id) || '';
+  document.querySelectorAll('.admin-only-tar').forEach(el => el.style.display = tarEsAdmin() ? '' : 'none');
+  const sel = document.getElementById('tar-colab');
+  sel.innerHTML = '<option value="">Todos los colaboradores</option>' + usuarios.filter(u => u.id).map(u => `<option value="${u.id}">${escCorreo(u.nombre)}</option>`).join('');
+  sel.value = tarColab;
+  await tarCargar();
+  tarRender();
+}
+async function tarCargar() {
+  try { tareas = await sbSelect('tareas', '&order=fecha.asc,created_at.asc'); }
+  catch (e) { console.error(e); tareas = []; mostrarToast('No se pudieron cargar las tareas', '#E05252'); }
+}
+function tarCambiarFecha(v) { if (v) { tarFecha = v; tarRender(); } }
+function tarMoverDia(n) { tarFecha = tarSumar(tarFecha || tarHoy(), n); tarRender(); }
+function tarIrHoy() { tarFecha = tarHoy(); tarRender(); }
+function tarCambiarColab(v) { tarColab = v; tarRender(); }
+
+function tarRender() {
+  const hoy = tarHoy();
+  document.getElementById('tar-fecha').value = tarFecha;
+  const esHoy = tarFecha === hoy;
+  document.getElementById('tar-fecha-txt').textContent = (esHoy ? 'HOY · ' : '') + tarFechaLarga(tarFecha);
+  document.getElementById('tar-sub').textContent = tarEsAdmin() ? 'Vista del equipo: elija un colaborador o vea todos' : `Hola ${(sesion && sesion.nombre || '').split(' ')[0]}, esto es lo que le toca`;
+
+  // ENTREGAS DEL DÍA (solo las reservas que salen ese día)
+  const ents = reservas.filter(r => r.fecha_inicio === tarFecha && r.estado !== 'finalizada')
+    .sort((a, b) => (a.hora_inicio || '').localeCompare(b.hora_inicio || ''));
+  document.getElementById('tar-ent-sub').textContent = ents.length ? `${ents.length} entrega(s) programada(s)` : 'Sin entregas para este día';
+  document.getElementById('tar-entregas').innerHTML = ents.length ? ents.map(r => {
+    const hecha = r.estado === 'entregado';
+    const col = hecha ? '#3ddc84' : '#ffc83d';
+    const tel = String(r.celular || '').replace(/\D/g, '');
+    const wa = tel ? 'https://wa.me/' + (tel.length === 10 ? '57' + tel : tel) : '';
+    return `<div class="item-card" style="border-left:4px solid ${col};cursor:pointer" onclick="abrirResumenRenta('${r.id}')">
+      <div style="min-width:64px;text-align:center"><div style="font-size:1.15rem;font-weight:800;color:${col}">${escCorreo(r.hora_inicio || '--:--')}</div></div>
+      <div class="item-info" style="flex:1;text-align:left;min-width:0">
+        <div class="item-titulo">${escCorreo(r.nombre)} <span class="num-reserva">${escCorreo(r.num_reserva)}</span></div>
+        <div class="item-detalle"><strong>${escCorreo(r.vehiculo)}</strong> ${escCorreo(r.placa || '')} · Devuelve: ${fmtFechaHora(r.fecha_fin, r.hora_fin)}</div>
+      </div>
+      <div style="display:flex;gap:6px;align-items:center;flex-wrap:wrap" onclick="event.stopPropagation()">
+        <span class="estado-pill" style="border-color:${col};color:${col}">${hecha ? 'Entregado' : 'Por entregar'}</span>
+        ${wa ? `<a class="btn-secundario" style="text-decoration:none" href="${wa}" target="_blank" rel="noopener">WhatsApp</a>` : ''}
+        ${(!hecha && tienePermiso('entregas')) ? `<button class="btn-primario" onclick="abrirEntregas()">Entregar</button>` : ''}
+      </div></div>`;
+  }).join('') : '<div class="estado-vacio"><p>No hay entregas este día.</p></div>';
+
+  // TAREAS
+  let lista = tareas.filter(t => !tarColab || t.asignado_a === tarColab);
+  const delDia = lista.filter(t => t.fecha === tarFecha && t.estado !== 'hecha');
+  const vencidas = esHoy ? lista.filter(t => t.fecha < hoy && t.estado !== 'hecha') : [];
+  const hechas = lista.filter(t => t.estado === 'hecha' && ((t.completada_en || '').slice(0, 10) === tarFecha || t.fecha === tarFecha));
+  const pend = vencidas.length + delDia.length;
+  document.getElementById('tar-sub2').textContent = `${pend} pendiente(s)` + (vencidas.length ? ` · ${vencidas.length} vencida(s)` : '') + ` · ${hechas.length} hecha(s)`;
+  const fila = (t, tipo) => {
+    const v = vehiculos.find(x => x.id === t.vehiculo_id);
+    const hecha = t.estado === 'hecha';
+    const venc = tipo === 'vencida';
+    const dias = venc ? Math.round((new Date(hoy) - new Date(t.fecha)) / 86400000) : 0;
+    const col = hecha ? '#3ddc84' : venc ? '#ff4d4d' : '#ffc83d';
+    const puede = tarEsAdmin() || (sesion && t.asignado_a === sesion.id) || !t.asignado_a;
+    return `<div class="item-card" style="border-left:4px solid ${col};${hecha ? 'opacity:.7' : ''}">
+      <input type="checkbox" ${hecha ? 'checked disabled' : ''} ${(!puede && !hecha) ? 'disabled' : ''} onchange="${hecha ? '' : `tarMarcar('${t.id}',this)`}" style="width:26px;height:26px;accent-color:#3ddc84;cursor:pointer;flex-shrink:0">
+      <div class="item-info" style="flex:1;text-align:left;min-width:0">
+        <div class="item-titulo" style="${hecha ? 'text-decoration:line-through' : ''}">${escCorreo(t.titulo)}${v ? ` <span class="num-reserva">${escCorreo(v.nombre)} · ${escCorreo(v.placa || '')}</span>` : ''}</div>
+        ${t.detalle ? `<div class="item-detalle">${escCorreo(t.detalle)}</div>` : ''}
+        <div class="item-detalle" style="font-size:0.72rem">
+          ${TAREAS_TIPOS[t.tipo] ? escCorreo(TAREAS_TIPOS[t.tipo].nombre) : 'Tarea'}
+          ${t.repetir && t.repetir !== 'ninguna' ? ' · 🔁 ' + ({ diaria: 'cada día', semanal: 'cada semana', quincenal: 'cada 15 días', mensual: 'cada mes' }[t.repetir] || '') : ''}
+          ${(!tarColab && t.asignado_a) ? ' · ' + escCorreo(tarNombreColab(t.asignado_a)) : ''}
+          ${venc ? ` · <span style="color:#ff4d4d;font-weight:700">vencida hace ${dias} día(s) (era del ${fmtFecha(t.fecha)})</span>` : ''}
+          ${hecha && t.completada_por ? ' · hecha por ' + escCorreo(tarNombreColab(t.completada_por)) : ''}
+          ${hecha && t.nota_cierre ? `<br>📝 ${escCorreo(t.nota_cierre)}` : ''}
+        </div>
+      </div>
+      ${tarEsAdmin() ? `<div style="display:flex;gap:6px">${(hecha && t.repetir === 'ninguna') ? `<button class="btn-secundario" onclick="tarReabrir('${t.id}')">Reabrir</button>` : ''}<button class="btn-peligro" onclick="tarEliminar('${t.id}')">Eliminar</button></div>` : ''}
+    </div>`;
+  };
+  // Las tareas del mismo tipo para varios carros se agrupan en una sola fila (se abre al tocarla)
+  const grupos = {};
+  const orden = [];
+  vencidas.map(t => [t, 'vencida']).concat(delDia.map(t => [t, 'dia'])).forEach(([t, tp]) => {
+    const k = t.titulo + '|' + (t.asignado_a || '') + '|' + tp;
+    if (!grupos[k]) { grupos[k] = { k, tp, items: [] }; orden.push(k); }
+    grupos[k].items.push(t);
+  });
+  const filaGrupo = g => {
+    if (g.items.length === 1) return fila(g.items[0], g.tp);
+    const abierto = tarAbiertos.has(g.k);
+    const col = g.tp === 'vencida' ? '#ff4d4d' : '#ffc83d';
+    const kk = encodeURIComponent(g.k).replace(/'/g, '%27');
+    return `<div class="item-card" style="border-left:4px solid ${col};cursor:pointer;flex-wrap:wrap" onclick="tarToggleGrupo('${kk}')">
+      <div class="item-info" style="flex:1;text-align:left;min-width:0"><div class="item-titulo">${escCorreo(g.items[0].titulo)} <span class="num-reserva">${g.items.length} vehículos</span></div>
+        <div class="item-detalle" style="font-size:0.72rem">${g.tp === 'vencida' ? '<span style="color:#ff4d4d;font-weight:700">vencidas</span> · ' : ''}${abierto ? 'Toque para cerrar' : 'Toque para ver los vehículos'}</div></div>
+      <span class="estado-pill" style="border-color:${col};color:${col}">${abierto ? '▲' : '▼'} ${g.items.length} pendientes</span>
+    </div>${abierto ? `<div style="margin-left:14px">${g.items.map(t => fila(t, g.tp)).join('')}</div>` : ''}`;
+  };
+  const hechasAbierto = tarAbiertos.has('__hechas');
+  const html = orden.map(k => filaGrupo(grupos[k])).join('') +
+    (hechas.length ? `<div class="item-card" style="cursor:pointer;opacity:.85;border-left:4px solid #3ddc84" onclick="tarToggleGrupo('__hechas')"><div class="item-info" style="flex:1;text-align:left;min-width:0"><div class="item-titulo">Hechas</div></div><span class="estado-pill" style="border-color:#3ddc84;color:#3ddc84">${hechasAbierto ? '▲' : '▼'} ${hechas.length}</span></div>` + (hechasAbierto ? hechas.map(t => fila(t, 'hecha')).join('') : '') : '');
+  document.getElementById('tar-lista').innerHTML = html || '<div class="estado-vacio"><p>No hay tareas para este día.</p></div>';
+}
+
+function tarMarcar(id, chk) {
+  chk.checked = false;
+  const t = tareas.find(x => x.id === id); if (!t) return;
+  tarCierreId = id;
+  document.getElementById('tc-titulo').textContent = t.titulo;
+  document.getElementById('tc-nota').value = '';
+  abrirModal('modal-tarea-cierre');
+}
+async function confirmarTareaHecha() {
+  const t = tareas.find(x => x.id === tarCierreId); if (!t) return;
+  const nota = document.getElementById('tc-nota').value.trim();
+  try {
+    await sbUpdate('tareas', t.id, { estado: 'hecha', completada_en: new Date().toISOString(), completada_por: (sesion && sesion.id) || null, nota_cierre: nota || null });
+    if (t.repetir && t.repetir !== 'ninguna') {
+      const base = t.fecha > tarHoy() ? t.fecha : tarHoy();
+      let sig = t.repetir === 'diaria' ? tarSumar(base, 1) : t.repetir === 'semanal' ? tarSumar(base, 7) : t.repetir === 'quincenal' ? tarSumar(base, 15) : tarSumarMes(base);
+      await sbInsert('tareas', { titulo: t.titulo, tipo: t.tipo, detalle: t.detalle, vehiculo_id: t.vehiculo_id, asignado_a: t.asignado_a, fecha: sig, repetir: t.repetir, creada_por: t.creada_por });
+    }
+    cerrarModal('modal-tarea-cierre');
+    await tarCargar(); tarRender();
+    mostrarToast('Tarea hecha ✔');
+  } catch (e) { console.error(e); mostrarToast('No se pudo guardar: ' + e.message, '#E05252'); }
+}
+async function tarReabrir(id) {
+  try { await sbUpdate('tareas', id, { estado: 'pendiente', completada_en: null, completada_por: null, nota_cierre: null }); await tarCargar(); tarRender(); }
+  catch (e) { mostrarToast('No se pudo reabrir', '#E05252'); }
+}
+async function tarEliminar(id) {
+  if (!confirm('¿Eliminar esta tarea?')) return;
+  try { await sbDelete('tareas', id); await tarCargar(); tarRender(); mostrarToast('Tarea eliminada'); }
+  catch (e) { mostrarToast('No se pudo eliminar', '#E05252'); }
+}
+function abrirModalTarea() {
+  document.getElementById('t_tipo').innerHTML = Object.entries(TAREAS_TIPOS).map(([k, v]) => `<option value="${k}">${v.nombre}</option>`).join('');
+  document.getElementById('t_vehiculo').innerHTML = '<option value="__todos">Todos los vehículos (una tarea por carro)</option><option value="">Sin vehículo</option>' + vehiculos.map(v => `<option value="${v.id}">${escCorreo(v.nombre)} · ${escCorreo(v.placa || '')}</option>`).join('');
+  document.getElementById('t_asignado').innerHTML = '<option value="">Sin asignar (cualquiera)</option>' + usuarios.filter(u => u.id).map(u => `<option value="${u.id}" ${tarColab === u.id ? 'selected' : ''}>${escCorreo(u.nombre)}</option>`).join('');
+  document.getElementById('t_fecha').value = tarFecha || tarHoy();
+  document.getElementById('t_repetir').value = 'ninguna';
+  document.getElementById('t_tipo').value = 'kit_carretera';
+  tarPlantilla();
+  abrirModal('modal-tarea');
+}
+function tarPlantilla() {
+  const t = TAREAS_TIPOS[document.getElementById('t_tipo').value] || {};
+  document.getElementById('t_titulo').value = t.titulo || '';
+  document.getElementById('t_detalle').value = t.detalle || '';
+}
+async function guardarTarea() {
+  const titulo = document.getElementById('t_titulo').value.trim();
+  if (!titulo) { mostrarToast('Escriba el título de la tarea', '#E05252'); return; }
+  const vSel = document.getElementById('t_vehiculo').value;
+  const base = {
+    titulo, tipo: document.getElementById('t_tipo').value, detalle: document.getElementById('t_detalle').value.trim() || null,
+    asignado_a: document.getElementById('t_asignado').value || null,
+    fecha: document.getElementById('t_fecha').value || tarHoy(),
+    repetir: document.getElementById('t_repetir').value, creada_por: (sesion && sesion.id) || null
+  };
+  const filas = vSel === '__todos' ? vehiculos.map(v => Object.assign({}, base, { vehiculo_id: v.id })) : [Object.assign({}, base, { vehiculo_id: vSel || null })];
+  if (!filas.length) { mostrarToast('No hay vehículos creados', '#E05252'); return; }
+  try {
+    for (const f of filas) await sbInsert('tareas', f);
+    cerrarModal('modal-tarea');
+    tarFecha = base.fecha;
+    await tarCargar(); tarRender();
+    mostrarToast(filas.length > 1 ? `${filas.length} tareas creadas` : 'Tarea creada');
+  } catch (e) { console.error(e); mostrarToast('No se pudo crear: ' + e.message, '#E05252'); }
+}
+
 /* ════════════════════════════════════════════
    PERMISOS POR MÓDULO (palomitas por colaborador)
    ════════════════════════════════════════════ */
@@ -7078,7 +7343,8 @@ const MODULOS_APP = [
   { id: 'clientes',     nombre: 'Clientes',       def: true  },
   { id: 'solicitudes',  nombre: 'Solicitudes',    def: true  },
   { id: 'entregas',     nombre: 'Entregas',       def: true  },
-  { id: 'devoluciones', nombre: 'Devoluciones',   def: true  }
+  { id: 'devoluciones', nombre: 'Devoluciones',   def: true  },
+  { id: 'tareas',       nombre: 'Tareas',         def: true  }
 ];
 let permUsuarioIdx = null;
 function tienePermiso(mod, u) {
