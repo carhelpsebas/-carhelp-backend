@@ -2040,7 +2040,7 @@
       <strong id="ct-mes-label" style="min-width:170px;text-align:center;font-size:1rem"></strong>
       <button class="btn-secundario" onclick="ctCambiarMesCards(1)">▶</button>
       <span style="font-size:0.72rem;color:var(--blanco-suave)">Las tarjetas cuentan las rentas de este mes (por la fecha de la renta)</span>
-      <span id="ver-app" style="font-size:0.62rem;color:var(--blanco-suave);margin-left:auto">Versión contable 23/12 18:00</span>
+      <span id="ver-app" style="font-size:0.62rem;color:var(--blanco-suave);margin-left:auto">Versión contable 23/12 19:00</span>
     </div>
     <div class="stats-grid">
       <div class="stat-card" style="border-color:rgba(76,175,130,0.3)">
@@ -2710,6 +2710,7 @@
         <label>Motivo del cambio (opcional)</label>
         <textarea id="cv_notas" placeholder="Ej. Vehículo original en mantenimiento"></textarea>
       </div>
+      <div class="info-banner" style="font-size:0.78rem">Si el cliente ya firmó el contrato, se le envía por correo un anexo con los datos del vehículo nuevo y el contrato firmado sigue valiendo: no tiene que firmar ni llenar nada otra vez.</div>
       <div class="campo">
         <label>Cobro adicional por alguna novedad (COP, opcional)</label>
         <input type="number" id="cv_cobro_adicional" placeholder="0">
@@ -6631,7 +6632,24 @@ async function confirmarCambioVehiculo() {
   cerrarModal('modal-cambiar-vehiculo');
   renderReservas(); renderStats(); renderProximas(); renderEnCurso();
 
-  if (cobroAdicional > 0 && r.email) {
+  // Anexo automático sobre el contrato ya firmado (no se vuelve a firmar ni a llenar datos)
+  let anexoCambio = null;
+  if (r.id) {
+    try {
+      const resp = await fetch(`${MAIL_API}/api/firma/cambio-vehiculo`, {
+        method: 'POST', headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ orden_id: r.id, vehiculo_anterior_id: vehiculoAnteriorId, fecha_cambio: fechaCambio, motivo: notasCambio,
+          cobro_adicional: cobroAdicional, nuevo_total: r.total, saldo: r.saldoPendiente })
+      });
+      const j = await resp.json().catch(() => ({}));
+      if (resp.ok && j.ok) anexoCambio = j;
+      else if (resp.status !== 404) console.warn('Anexo de cambio de vehículo:', j.error || resp.status);
+    } catch (e) { console.warn('Anexo de cambio de vehículo no enviado:', e.message); }
+    cargarEstadosFirma(true);
+  }
+  if (anexoCambio && anexoCambio.enviado) {
+    mostrarToast(`Vehículo actualizado. Se envió al cliente el anexo ${anexoCambio.n} del contrato (${anexoCambio.correo}); no necesita firmar de nuevo`);
+  } else if (cobroAdicional > 0 && r.email) {
     const asunto = `Cambio de vehículo en su reserva ${r.num_reserva} — Car Help`;
     const cuerpo = `Estimado/a ${r.nombre},
 
@@ -6655,7 +6673,7 @@ WhatsApp: +57 310 743 6082`;
     const enviado = await enviarCorreoDirecto(r.email, asunto, cuerpo, 'cambio_vehiculo', r.num_reserva);
     mostrarToast(enviado ? `Vehículo actualizado y correo enviado a ${r.email}` : `Vehículo actualizado (no se pudo enviar el correo)`);
   } else {
-    mostrarToast(`Vehículo actualizado desde ${fmtFecha(fechaCambio)}: ${vehiculoAnterior} → ${nuevoVeh.nombre}`);
+    mostrarToast(anexoCambio ? `Vehículo actualizado. Anexo ${anexoCambio.n} del contrato generado (el correo no pudo enviarse)` : `Vehículo actualizado desde ${fmtFecha(fechaCambio)}: ${vehiculoAnterior} → ${nuevoVeh.nombre}`);
   }
 }
 

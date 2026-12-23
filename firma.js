@@ -94,7 +94,7 @@ function plantilla(titulo, cuerpoHtml) {
 // ------------------------------------------------------------
 const fechaBogota = (d) => new Intl.DateTimeFormat('es-CO', { timeZone: 'America/Bogota', dateStyle: 'long', timeStyle: 'medium' }).format(new Date(d))
 const NOMBRES_EV = { creado: 'Contrato generado', enlace_enviado: 'Enlace de firma enviado al correo', otp_enviado: 'Código de verificación enviado al correo',
-  correo_verificado: 'Correo verificado con código', guardado_en_drive: 'Copia guardada en Google Drive', documentos_subidos: 'Cédula, licencia de conducción y selfie cargadas', firmado: 'Contrato firmado' }
+  correo_verificado: 'Correo verificado con código', guardado_en_drive: 'Copia guardada en Google Drive', documentos_subidos: 'Cédula, licencia de conducción y selfie cargadas', firmado: 'Contrato firmado', cambio_vehiculo: 'Cambio de vehículo notificado al cliente' }
 
 
 // ---------- Contrato personalizado: carátula con los datos del vehículo y de la reserva + anexo general ----------
@@ -246,7 +246,8 @@ async function crearContratoPersonalizado(d) {
   }
   y -= 8
   const legal = 'Estas condiciones particulares y el Anexo de condiciones generales del arrendamiento (páginas siguientes) conforman un solo contrato. El estado del vehículo, el kilometraje y el nivel de combustible se dejan registrados en el Acta de Entrega. Al firmar, el Arrendatario declara que los datos de esta página son correctos y que acepta el contrato completo.'
-  const ls = _envolver(legal, serif, 8.5, ANCHO)
+  const continuidad = 'Prórrogas y cambio de vehículo. Mientras el Arrendatario no haya devuelto el vehículo, este contrato y su Anexo siguen vigentes, sin necesidad de una nueva firma, para toda prórroga de la renta y para cualquier vehículo que Car Help le entregue en sustitución del inicial (por falla, mantenimiento, siniestro, solicitud del Arrendatario u otra causa). Cada cambio se le notifica al correo electrónico verificado en este contrato mediante un anexo con los datos del nuevo vehículo (marca, placa, color, año y chasis), la fecha del cambio y los valores que apliquen, y queda registrado con fecha y hora. Desde ese momento las condiciones de este contrato rigen sobre el nuevo vehículo.'
+  const ls = _envolver(legal, serif, 8.5, ANCHO).concat([''], _envolver(continuidad, serif, 8.5, ANCHO))
   ls.forEach((l) => { page.drawText(l, { x: M, y, size: 8.5, font: serif, color: gris }); y -= 11 })
   page.drawText('Car Help S.A.S. · NIT 901.697.903-5 · Condiciones particulares del contrato de alquiler vehicular', { x: M, y: 24, size: 7.5, font: serif, color: gris })
 
@@ -254,6 +255,61 @@ async function crearContratoPersonalizado(d) {
   pags.forEach((pg) => out.addPage(pg))
   return Buffer.from(await out.save())
 }
+
+// ---------- Anexo de cambio de vehículo: se arma solo con los datos del contrato ya firmado ----------
+async function crearAnexoCambioVehiculo({ c, ord, vehAnt, vehNuevo, n, fechaCambio, motivo, cobro, nuevoTotal, saldo, ahora }) {
+  const out = await PDFDocument.create()
+  const page = out.addPage([595.28, 841.89])
+  const serif = await out.embedFont(StandardFonts.TimesRoman), serifB = await out.embedFont(StandardFonts.TimesRomanBold)
+  const oro = rgb(0.573, 0.482, 0.208), oro2 = rgb(0.788, 0.682, 0.271), negro = rgb(0.114, 0.114, 0.106), gris = rgb(0.4, 0.4, 0.4)
+  const W = 595.28, H = 841.89, M = 50, ANCHO = W - 2 * M
+  try {
+    const logo = await out.embedPng(fs.readFileSync(LOGO_PNG)); const lw = 90, lh = (logo.height / logo.width) * lw
+    page.drawImage(logo, { x: (W - lw) / 2, y: H - 30 - lh, width: lw, height: lh })
+  } catch (e) { /* sin logo */ }
+  let y = H - 128
+  const centro = (t, f, size, color = negro) => { const w = f.widthOfTextAtSize(t, size); page.drawText(t, { x: (W - w) / 2, y, size, font: f, color }); y -= size + 5 }
+  const r = (c.evidencia && c.evidencia.resumen) || {}
+  const numReserva = r.num_reserva || (ord && ord.numero) || ''
+  centro(`ANEXO N.º ${n} · CAMBIO DE VEHÍCULO`, serifB, 15)
+  centro(`Contrato de alquiler vehicular${numReserva ? ' · Reserva N.º ' + numReserva : ''}`, serif, 10, gris)
+  page.drawLine({ start: { x: W / 2 - 60, y: y + 1 }, end: { x: W / 2 + 60, y: y + 1 }, thickness: 1, color: oro2 }); y -= 16
+  const titulo = (t) => { page.drawText(t, { x: M, y, size: 8, font: serifB, color: oro }); page.drawLine({ start: { x: M, y: y - 3 }, end: { x: W - M, y: y - 3 }, thickness: 0.5, color: oro2 }); y -= 15 }
+  const celdas = (items) => {
+    const colW = ANCHO / 2 - 8
+    for (let i = 0; i < items.length; i += 2) {
+      let alto = 0
+      items.slice(i, i + 2).forEach(([k, v], j) => {
+        const x = M + j * (colW + 16)
+        page.drawText(String(k).toUpperCase(), { x, y, size: 6.8, font: serifB, color: gris })
+        const ls = _envolver(v || '—', serif, 10, colW).slice(0, 2)
+        ls.forEach((l, q) => page.drawText(l, { x, y: y - 11 - q * 11, size: 10, font: serif, color: negro }))
+        alto = Math.max(alto, 11 + ls.length * 11)
+      })
+      y -= alto + 4
+    }
+    y -= 4
+  }
+  const mayus = (t) => t ? String(t).charAt(0).toUpperCase() + String(t).slice(1) : ''
+  const vlista = (v) => [['Marca y línea', [v.marca, v.linea].filter(Boolean).join(' ')], ['Placa', v.placa ? String(v.placa).toUpperCase() : ''], ['Color', v.color], ['Modelo (año)', v.anio ? String(v.anio) : ''], ['Clase / gama', v.categoria], ['Combustible', mayus(v.combustible_tipo)], ['N.º de chasis / VIN', v.chasis], ['SOAT vigente hasta', v.soat_vence ? _fechaHora(v.soat_vence, '').trim() : '']]
+  titulo('CONTRATO ORIGINAL QUE SIGUE VIGENTE')
+  celdas([['Arrendatario', c.cliente_nombre], ['Documento', c.cliente_doc],
+    ['Firmado electrónicamente el', c.firmado_en ? fechaBogota(c.firmado_en) : ''], ['Correo verificado', c.cliente_email],
+    ['Huella SHA-256 del contrato firmado', c.pdf_firmado_hash ? String(c.pdf_firmado_hash).slice(0, 32) + '...' : '']])
+  titulo('VEHÍCULO ANTERIOR'); celdas(vlista(vehAnt || {}))
+  titulo('VEHÍCULO NUEVO (desde la fecha del cambio)'); celdas(vlista(vehNuevo || {}))
+  titulo('CAMBIO')
+  const ch = [['Fecha desde la que aplica', _fechaHora(fechaCambio, '').trim()], ['Registrado el (hora Colombia)', fechaBogota(ahora)]]
+  if (motivo) ch.push(['Motivo', motivo])
+  if (cobro > 0) ch.push(['Cobro adicional', _cop(cobro)])
+  if (nuevoTotal != null && cobro > 0) { ch.push(['Nuevo total de la renta', _cop(nuevoTotal)]); if (saldo != null) ch.push(['Saldo pendiente', _cop(saldo)]) }
+  celdas(ch)
+  const texto = `El Arrendatario firmó electrónicamente el contrato de alquiler vehicular de la reserva ${numReserva || ''} el ${c.firmado_en ? fechaBogota(c.firmado_en).replace(/\.$/, '') : ''}. Ese contrato, con su Anexo de condiciones generales, continúa vigente y se aplica íntegramente al vehículo nuevo descrito arriba desde la fecha indicada, sin necesidad de una nueva firma, mientras el Arrendatario no haya devuelto los vehículos. Las obligaciones del Arrendatario sobre el vehículo anterior se mantienen hasta su devolución. El estado del vehículo nuevo se deja registrado en el Acta de Entrega. Este anexo se notifica al correo electrónico verificado en el contrato y queda registrado con fecha y hora. Si el Arrendatario no está de acuerdo con algún dato, debe informarlo de inmediato a Car Help por WhatsApp al +57 310 743 6082.`
+  _envolver(texto, serif, 8.8, ANCHO).forEach((l) => { page.drawText(l, { x: M, y, size: 8.8, font: serif, color: gris }); y -= 11.5 })
+  page.drawText(`Car Help S.A.S. · NIT 901.697.903-5 · Anexo N.º ${n} de cambio de vehículo`, { x: M, y: 24, size: 7.5, font: serif, color: gris })
+  return Buffer.from(await out.save())
+}
+
 // Si algo falla al personalizar, el cliente igual puede leer y firmar el anexo general (no se bloquea la firma)
 async function contratoParaFirma(supabase, c) {
   try { return await crearContratoPersonalizado(await datosContrato(supabase, c)) }
@@ -627,6 +683,57 @@ export function registrarFirma(app, { supabase }) {
     res.setHeader('Content-Type', 'application/pdf')
     res.setHeader('Content-Disposition', 'attachment; filename="Contrato-Car-Help-firmado.pdf"')
     res.send(Buffer.from(await data.arrayBuffer()))
+  }))
+
+
+  // ---- 9) Cambio de vehículo: anexo automático sobre el contrato YA firmado (sin volver a firmar ni a llenar datos) ----
+  app.post('/api/firma/cambio-vehiculo', envolver(async (req, res) => {
+    const { orden_id, vehiculo_anterior_id, fecha_cambio, motivo, cobro_adicional, nuevo_total, saldo } = req.body || {}
+    if (!/^[0-9a-f-]{36}$/i.test(String(orden_id || ''))) return res.status(400).json({ error: 'Reserva no válida' })
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(String(fecha_cambio || ''))) return res.status(400).json({ error: 'Fecha del cambio no válida' })
+    const { data: cs, error: eC } = await supabase.from('firma_contratos').select('*').eq('orden_id', orden_id).eq('estado', 'firmado').order('firmado_en', { ascending: false }).limit(1)
+    if (eC) throw new Error(eC.message)
+    const c = cs && cs[0]
+    if (!c) return res.status(404).json({ error: 'sin_contrato_firmado' })
+    const { data: ord } = await supabase.from('ordenes').select('id,numero,vehiculo_id').eq('id', orden_id).maybeSingle()
+    if (!ord || !ord.vehiculo_id) return res.status(404).json({ error: 'Reserva no encontrada' })
+    if (ord.vehiculo_id === vehiculo_anterior_id) return res.status(409).json({ error: 'El cambio aún no está aplicado en la reserva' })
+    const campos = 'marca,linea,placa,color,anio,chasis,categoria,combustible_tipo,soat_vence'
+    const { data: vehNuevo } = await supabase.from('vehiculos').select(campos).eq('id', ord.vehiculo_id).maybeSingle()
+    const { data: vehAnt } = vehiculo_anterior_id ? await supabase.from('vehiculos').select(campos).eq('id', vehiculo_anterior_id).maybeSingle() : { data: null }
+    const { data: evs } = await supabase.from('firma_eventos').select('id,detalle,created_at').eq('contrato_id', c.id).eq('evento', 'cambio_vehiculo').order('created_at', { ascending: false })
+    const previos = evs || []
+    const ultimo = previos[0]
+    if (ultimo && ultimo.detalle && ultimo.detalle.placa_nueva === (vehNuevo && vehNuevo.placa) && ultimo.detalle.fecha_cambio === fecha_cambio && Date.now() - new Date(ultimo.created_at).getTime() < 120000)
+      return res.json({ ok: true, repetido: true, n: ultimo.detalle.n })   // doble clic: no se duplica
+    const n = previos.length + 1
+    const ahora = new Date()
+    const cobro = Math.max(Number(cobro_adicional) || 0, 0)
+    const pdf = await crearAnexoCambioVehiculo({ c, ord, vehAnt, vehNuevo: vehNuevo || {}, n, fechaCambio: fecha_cambio, motivo: String(motivo || '').slice(0, 200), cobro,
+      nuevoTotal: nuevo_total != null ? Number(nuevo_total) : null, saldo: saldo != null ? Number(saldo) : null, ahora })
+    const pdfHash = sha256(pdf)
+    const ruta = `${c.id}/anexo-cambio-vehiculo-${n}.pdf`
+    const up = await supabase.storage.from(BUCKET).upload(ruta, pdf, { contentType: 'application/pdf', upsert: true })
+    if (up.error) throw new Error(up.error.message)
+    await evento(c.id, 'cambio_vehiculo', req, { n, fecha_cambio, placa_anterior: vehAnt && vehAnt.placa, placa_nueva: vehNuevo && vehNuevo.placa, pdf_path: ruta, pdf_sha256: pdfHash, cobro_adicional: cobro })
+
+    const r = (c.evidencia && c.evidencia.resumen) || {}
+    const nomV = (v) => v ? [v.marca, v.linea].filter(Boolean).join(' ') + (v.placa ? ' · ' + String(v.placa).toUpperCase() : '') : '—'
+    const html = plantilla('Cambio de vehículo en tu reserva', `
+      <p style="font-size:14px;line-height:1.6;margin:0 0 12px">Hola ${String(c.cliente_nombre || '').split(' ')[0]},</p>
+      <p style="font-size:14px;line-height:1.6;margin:0 0 12px">Se realizó un cambio de vehículo en tu reserva${r.num_reserva ? ' <b>' + r.num_reserva + '</b>' : ''}:</p>
+      <p style="font-size:14px;line-height:1.7;margin:0 0 14px;padding:12px 14px;background:#FCFBEF;border:1px solid #E4DBB9">
+        <b>Vehículo anterior:</b> ${nomV(vehAnt)}<br><b>Vehículo nuevo:</b> ${nomV(vehNuevo)}<br><b>Desde:</b> ${_fechaHora(fecha_cambio, '').trim()}${motivo ? '<br><b>Motivo:</b> ' + String(motivo).slice(0, 200) : ''}${cobro > 0 ? '<br><b>Cobro adicional:</b> ' + _cop(cobro) : ''}</p>
+      <p style="font-size:14px;line-height:1.6;margin:0 0 12px"><b>No tienes que firmar nada de nuevo.</b> El contrato que firmaste el ${c.firmado_en ? fechaBogota(c.firmado_en) : ''} sigue vigente y aplica también al vehículo nuevo, mientras no hayas devuelto los vehículos. Adjuntamos el anexo con los datos del cambio para tus registros.</p>
+      <p style="font-size:12px;color:#666;line-height:1.5;margin:0">Si algún dato no es correcto, escríbenos de inmediato por WhatsApp al +57 310 743 6082.</p>`)
+    const adj = [{ filename: `Anexo-${n}-cambio-de-vehiculo.pdf`, content: pdf.toString('base64') }]
+    let enviado = false
+    try {
+      await enviarCorreo({ para: c.cliente_email, asunto: `Cambio de vehículo en tu reserva${r.num_reserva ? ' ' + r.num_reserva : ''} — Car Help`, html, adjuntos: adj, hist: { tipo: 'cambio_vehiculo', num_reserva: r.num_reserva, orden_id: c.orden_id } })
+      enviado = true
+      await enviarCorreo({ para: CORREO_EQUIPO, asunto: `Anexo de cambio de vehículo: ${c.cliente_nombre}${r.num_reserva ? ' · ' + r.num_reserva : ''}`, html: plantilla('Anexo de cambio de vehículo', `<p style="font-size:14px;line-height:1.6;margin:0">${c.cliente_nombre}: ${nomV(vehAnt)} → ${nomV(vehNuevo)} desde ${_fechaHora(fecha_cambio, '').trim()}. Va adjunto el anexo.</p>`), adjuntos: adj }).catch(() => {})
+    } catch (e) { console.error('[firma] correo anexo cambio', e.message) }
+    res.json({ ok: true, n, enviado, correo: enmascarar(c.cliente_email) })
   }))
 
   console.log('✓ Módulo de firma electrónica cargado')
