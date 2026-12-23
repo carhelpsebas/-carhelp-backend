@@ -2024,7 +2024,7 @@
       <strong id="ct-mes-label" style="min-width:170px;text-align:center;font-size:1rem"></strong>
       <button class="btn-secundario" onclick="ctCambiarMesCards(1)">▶</button>
       <span style="font-size:0.72rem;color:var(--blanco-suave)">Las tarjetas cuentan las rentas de este mes (por la fecha de la renta)</span>
-      <span style="font-size:0.62rem;color:var(--blanco-suave);margin-left:auto">Versión contable 22/12 08:20</span>
+      <span style="font-size:0.62rem;color:var(--blanco-suave);margin-left:auto">Versión contable 23/12 15:05</span>
     </div>
     <div class="stats-grid">
       <div class="stat-card" style="border-color:rgba(76,175,130,0.3)">
@@ -2807,6 +2807,7 @@
     </div>
     <div class="modal-footer">
       <button class="btn-secundario" onclick="cerrarModal('modal-firma')">Cerrar</button>
+      <button class="btn-secundario" id="firma-btn-enlace" title="Crea el enlace de firma sin mandar correo, para compartirlo por WhatsApp" onclick="generarEnlaceFirma()">Solo generar enlace</button>
       <button class="btn-primario" id="firma-btn-enviar" onclick="enviarContratoFirma()">Enviar contrato a firmar</button>
     </div>
   </div>
@@ -5967,7 +5968,10 @@ async function refrescarEstadoFirma() {
         <div><strong style="color:${color}">${txt}</strong> · ${esc2(f.cliente_email)}</div>
         <div style="font-size:0.75rem;color:var(--blanco-suave)">Enviado: ${fecha(f.created_at)}${f.firmado_en ? ' · Firmado: ' + fecha(f.firmado_en) : ''}</div>
         ${f.estado === 'firmado' && f.tiene_pdf ? `<a class="btn-secundario" style="display:inline-block;margin-top:6px;text-decoration:none" target="_blank" href="${MAIL_API}/api/firma/${f.token}/pdf">Descargar contrato firmado</a>` : ''}
-        ${['pendiente','verificado'].includes(f.estado) ? `<button class="btn-secundario" style="margin-top:6px" onclick="copiarEnlaceFirma('${f.token}')">Copiar enlace</button>` : ''}
+        ${['pendiente','verificado'].includes(f.estado) ? `<div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:8px">
+          <button class="btn-primario" onclick="copiarEnlaceFirma('${f.token}')">Copiar enlace</button>
+          <button class="btn-secundario" onclick="whatsappEnlaceFirma('${f.token}')">Enviar por WhatsApp</button></div>
+          <div style="font-size:0.72rem;color:var(--blanco-suave);margin-top:6px">El cliente igual verifica su identidad con el código que llega a su correo.</div>` : ''}
       </div>`;
     }).join('');
   } catch (e) { box.innerHTML = `<span style="color:var(--rojo-alerta)">No se pudo consultar: ${esc2(e.message)}</span>`; }
@@ -5977,6 +5981,38 @@ function esc2(s) { return String(s || '').replace(/[&<>"]/g, c => ({ '&': '&amp;
 function copiarEnlaceFirma(token) {
   const url = `${FIRMA_PAGE}?t=${token}`;
   (navigator.clipboard ? navigator.clipboard.writeText(url) : Promise.reject()).then(() => mostrarToast('Enlace copiado'), () => prompt('Copia este enlace:', url));
+}
+
+function whatsappEnlaceFirma(token) {
+  const r = firmaReservaActual || {};
+  const url = `${FIRMA_PAGE}?t=${token}`;
+  const nombre = (document.getElementById('firma_nombre').value || r.nombre || '').trim().split(' ')[0];
+  const txt = `Hola${nombre ? ' ' + nombre : ''}, te comparto el enlace para firmar tu contrato de alquiler de Car Help${r.vehiculo ? ' (' + r.vehiculo + ')' : ''}:\n${url}\n\nAl abrirlo te pedirá un código de verificación que te llegará a tu correo. Usa el último código que recibas. Cualquier duda, escríbeme por aquí.`;
+  let tel = String(r.celular || '').replace(/\D/g, '');
+  if (tel.length === 10) tel = '57' + tel;
+  window.open(`https://wa.me/${tel}?text=${encodeURIComponent(txt)}`, '_blank', 'noopener');
+}
+// Crea (o reutiliza) el enlace de firma SIN mandar correo, para compartirlo por WhatsApp
+async function generarEnlaceFirma() {
+  const r = firmaReservaActual; if (!r) return;
+  const nombre = document.getElementById('firma_nombre').value.trim();
+  const email = document.getElementById('firma_email').value.trim();
+  const doc = document.getElementById('firma_doc').value.trim();
+  if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)) { mostrarToast('Escribe el correo del cliente: ahí le llega el código de verificación', '#E05252'); return; }
+  const btn = document.getElementById('firma-btn-enlace');
+  btn.disabled = true;
+  try {
+    const lista = await sbFetch('rpc/firma_listar', { method: 'POST', body: JSON.stringify({ p_orden_id: r.id }) }) || [];
+    const activo = lista.find(f => ['pendiente', 'verificado'].includes(f.estado) && f.cliente_email === email);
+    if (!activo) {
+      const resumen = { num_reserva: r.num_reserva, vehiculo: [r.vehiculo, r.placa].filter(Boolean).join(' · '), fechas: `${r.fecha_inicio} al ${r.fecha_fin}` };
+      await sbFetch('rpc/firma_crear', { method: 'POST', body: JSON.stringify({ p_orden_id: r.id, p_nombre: nombre, p_email: email, p_doc: doc, p_resumen: resumen }) });
+    }
+    mostrarToast('Enlace listo: cópielo o envíelo por WhatsApp');
+  } catch (e) { mostrarToast('No se pudo generar: ' + e.message, 'var(--rojo-alerta)'); }
+  btn.disabled = false;
+  await refrescarEstadoFirma();
+  cargarEstadosFirma();
 }
 
 async function enviarContratoFirma() {
