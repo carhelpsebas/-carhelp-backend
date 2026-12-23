@@ -182,6 +182,7 @@ export function registrarFirma(app, { supabase }) {
   _sbHistorial = supabase
   const upload = multer({ storage: multer.memoryStorage(), limits: { fileSize: 8 * 1024 * 1024, files: 5 } })
 
+  const otpVigente = (h, e) => !!(h && e && new Date(e) >= new Date())
   async function cargar(token) {
     if (!esToken(token)) return null
     const { data, error } = await supabase.from('firma_contratos').select('*').eq('token', token).maybeSingle()
@@ -264,6 +265,7 @@ export function registrarFirma(app, { supabase }) {
       estado, nombre: c.cliente_nombre || '', correo: enmascarar(c.cliente_email),
       version: c.contrato_version, expira_en: c.expira_en,
       documentos: DOCS.every(col => c[col]),
+      otp_activo: otpVigente(c.otp_hash, c.otp_expira) || otpVigente(c.otp_hash_prev, c.otp_expira_prev),
       firmado_en: c.firmado_en, resumen: (c.evidencia && c.evidencia.resumen) || {},
     })
   }))
@@ -281,6 +283,10 @@ export function registrarFirma(app, { supabase }) {
     }
     const codigo = String(crypto.randomInt(0, 1000000)).padStart(6, '0')
     await actualizar(c.id, {
+      // El código anterior sigue valiendo hasta que venza: si el cliente sale al correo y la página se reinicia,
+      // el código que ya vio no se pierde aunque se haya pedido otro.
+      otp_hash_prev: otpVigente(c.otp_hash, c.otp_expira) ? c.otp_hash : null,
+      otp_expira_prev: otpVigente(c.otp_hash, c.otp_expira) ? c.otp_expira : null,
       otp_hash: sha256(`${codigo}:${c.token}`),
       otp_expira: new Date(Date.now() + OTP_MINUTOS * 60000).toISOString(),
       otp_intentos: 0, otp_envios: c.otp_envios + 1, otp_ultimo_envio: new Date().toISOString(),
@@ -288,7 +294,9 @@ export function registrarFirma(app, { supabase }) {
     const html = plantilla('Tu código de verificación', `
       <p style="font-size:14px;line-height:1.6;margin:0 0 14px;text-align:center">Usa este código para continuar con la firma de tu contrato:</p>
       <p style="text-align:center;margin:0 0 14px"><span style="display:inline-block;font-size:30px;letter-spacing:.4em;padding:10px 18px 10px 26px;border:1px solid #C9AE45;background:#FCFBEF;color:#1D1D1B">${codigo}</span></p>
-      <p style="font-size:12px;color:#666;text-align:center;margin:0">Vence en ${OTP_MINUTOS} minutos. No lo compartas con nadie.</p>`)
+      <p style="font-size:12px;color:#666;text-align:center;margin:0">Vence en ${OTP_MINUTOS} minutos. No lo compartas con nadie.</p>
+      <p style="text-align:center;margin:18px 0 6px"><a href="${FIRMA_URL}?t=${c.token}&c=${codigo}" style="display:inline-block;background:#1D1D1B;color:#D6BA4B;text-decoration:none;padding:12px 28px;font-size:13px;letter-spacing:.1em;text-transform:uppercase">Verificar y continuar</a></p>
+      <p style="font-size:12px;color:#666;text-align:center;margin:0">Toca el botón para continuar sin escribir el código.</p>`)
     await enviarCorreo({ para: c.cliente_email, asunto: `${codigo} es tu código de verificación Car Help`, html, hist: { tipo: 'firma_codigo', num_reserva: c.evidencia?.resumen?.num_reserva, orden_id: c.orden_id, asunto: 'Código de verificación Car Help (código no guardado)', cuerpo: 'Se envió un código de verificación de un solo uso para firmar el contrato. Por seguridad el código no se guarda.' } })
     await evento(c.id, 'otp_enviado', req, { para: enmascarar(c.cliente_email) })
     res.json({ ok: true, correo: enmascarar(c.cliente_email), minutos: OTP_MINUTOS })
@@ -302,15 +310,18 @@ export function registrarFirma(app, { supabase }) {
     if (c.estado === 'cancelado' || vencido(c)) return res.status(410).json({ error: 'El enlace venció. Pide uno nuevo a Car Help.' })
     const codigo = String(req.body?.codigo || '').replace(/\D/g, '')
     if (codigo.length !== 6) return res.status(400).json({ error: 'El código tiene 6 dígitos.' })
-    if (!c.otp_hash || !c.otp_expira || new Date(c.otp_expira) < new Date()) return res.status(400).json({ error: 'El código venció. Pide uno nuevo.' })
+    const vigA = otpVigente(c.otp_hash, c.otp_expira), vigB = otpVigente(c.otp_hash_prev, c.otp_expira_prev)
+    if (!vigA && !vigB) return res.status(400).json({ error: 'El código venció. Pide uno nuevo.' })
     if (c.otp_intentos >= OTP_MAX_INTENTOS) return res.status(429).json({ error: 'Demasiados intentos. Pide un código nuevo.' })
-    const ok = crypto.timingSafeEqual(Buffer.from(sha256(`${codigo}:${c.token}`)), Buffer.from(c.otp_hash))
+    const h = sha256(`${codigo}:${c.token}`)
+    const igual = (x) => !!x && x.length === h.length && crypto.timingSafeEqual(Buffer.from(h), Buffer.from(x))
+    const ok = (vigA && igual(c.otp_hash)) || (vigB && igual(c.otp_hash_prev))
     if (!ok) {
       await actualizar(c.id, { otp_intentos: c.otp_intentos + 1 })
       await evento(c.id, 'otp_incorrecto', req)
       return res.status(400).json({ error: 'Código incorrecto.', intentos_restantes: OTP_MAX_INTENTOS - c.otp_intentos - 1 })
     }
-    await actualizar(c.id, { estado: 'verificado', email_verificado_en: new Date().toISOString(), otp_hash: null, otp_expira: null, otp_intentos: 0 })
+    await actualizar(c.id, { estado: 'verificado', email_verificado_en: new Date().toISOString(), otp_hash: null, otp_expira: null, otp_hash_prev: null, otp_expira_prev: null, otp_intentos: 0 })
     await evento(c.id, 'correo_verificado', req)
     res.json({ ok: true })
   }))

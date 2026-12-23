@@ -86,6 +86,14 @@ async function init(){
   if(info.estado==='cancelado') return fin('Enlace cancelado','Este enlace fue reemplazado por uno más reciente. Revisa tu correo o contacta a Car Help.');
   if(!esMovil()) return bloqueoPc();
   if(info.estado==='verificado') return paso3(); // ya verificó el correo
+  // Llegó desde el botón del correo con el código incluido: se verifica solo
+  const cAuto = (new URLSearchParams(location.search).get('c')||'').replace(/\D/g,'');
+  if(cAuto.length===6){
+    history.replaceState(null,'',location.pathname+'?t='+T);
+    try{ await api('/verificar',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({codigo:cAuto})}); return paso3(); }catch(e){ /* si falla, sigue el flujo normal */ }
+  }
+  // Ya se envió un código que sigue vigente (la página se reinició al ir al correo): ir directo a escribirlo
+  if(info.otp_activo) return pantallaCodigo();
   paso1();
 }
 function esMovil(){ const ua=navigator.userAgent, t=navigator.maxTouchPoints||0;
@@ -123,18 +131,24 @@ async function paso2(){
   <button class="btn" id="b2">Enviar código</button><div class="msg" id="msg" style="display:none"></div>`;
   $('b2').onclick = enviarCodigo;
 }
+function pantallaCodigo(aviso){
+  pasos(2);
+  card.innerHTML = `<h2>Escribe el código</h2>
+  <p class="lead">Lo enviamos a <b>${esc(info.correo)}</b>. Vence en 10 minutos. Revisa también la carpeta de spam.</p>
+  <p class="lead" style="font-size:13px">Tip: el código también aparece al inicio del asunto del correo. Si pides otro, <b>el anterior sigue valiendo</b> hasta que venza.</p>
+  <input type="text" id="cod" class="codigo" inputmode="numeric" maxlength="6" autocomplete="one-time-code" placeholder="••••••">
+  <button class="btn" id="b2v">Verificar</button>
+  <button class="btn sec" id="b2r">No me llegó · reenviar código</button><div class="msg" id="msg" style="display:none"></div>`;
+  $('cod').focus();
+  $('b2v').onclick = verificar; $('b2r').onclick = () => { if(confirm('¿Pedir un código nuevo? El que ya recibiste seguirá valiendo 10 minutos.')){ paso2(); setTimeout(enviarCodigo,50) } };
+  $('cod').addEventListener('input', e=>{ e.target.value=e.target.value.replace(/\D/g,''); if(e.target.value.length===6) verificar(); });
+  if(aviso) msg(aviso,false);
+}
 async function enviarCodigo(){
   const b=$('b2'); ocupado(b,'Enviando…'); msg('');
   try{
     await api('/otp',{method:'POST',headers:{'content-type':'application/json'},body:'{}'});
-    card.innerHTML = `<h2>Escribe el código</h2>
-    <p class="lead">Lo enviamos a <b>${esc(info.correo)}</b>. Vence en 10 minutos. Revisa también la carpeta de spam.</p>
-    <input type="text" id="cod" class="codigo" inputmode="numeric" maxlength="6" autocomplete="one-time-code" placeholder="••••••">
-    <button class="btn" id="b2v">Verificar</button>
-    <button class="btn sec" id="b2r">Reenviar código</button><div class="msg" id="msg" style="display:none"></div>`;
-    $('cod').focus();
-    $('b2v').onclick = verificar; $('b2r').onclick = () => { paso2(); setTimeout(enviarCodigo,50) };
-    $('cod').addEventListener('input', e=>{ e.target.value=e.target.value.replace(/\D/g,''); if(e.target.value.length===6) verificar(); });
+    pantallaCodigo();
   }catch(e){ libre(b); msg(e.message,true); }
 }
 async function verificar(){
