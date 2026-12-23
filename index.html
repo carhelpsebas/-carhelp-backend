@@ -2024,7 +2024,7 @@
       <strong id="ct-mes-label" style="min-width:170px;text-align:center;font-size:1rem"></strong>
       <button class="btn-secundario" onclick="ctCambiarMesCards(1)">▶</button>
       <span style="font-size:0.72rem;color:var(--blanco-suave)">Las tarjetas cuentan las rentas de este mes (por la fecha de la renta)</span>
-      <span style="font-size:0.62rem;color:var(--blanco-suave);margin-left:auto">Versión contable 23/12 15:05</span>
+      <span style="font-size:0.62rem;color:var(--blanco-suave);margin-left:auto">Versión contable 23/12 16:10</span>
     </div>
     <div class="stats-grid">
       <div class="stat-card" style="border-color:rgba(76,175,130,0.3)">
@@ -2802,7 +2802,7 @@
         <div class="campo"><label>Correo del cliente</label><input type="email" id="firma_email" placeholder="cliente@correo.com"></div>
         <div class="campo"><label>Documento</label><input type="text" id="firma_doc"></div>
       </div>
-      <div class="info-banner" style="border-color:var(--dorado)">El cliente recibe un enlace por correo, verifica su correo con un código, sube su cédula y una selfie, y firma. Tú ves aquí el estado.</div>
+      <div class="info-banner" style="border-color:var(--dorado)">El contrato se genera con los datos del vehículo y de la reserva de este momento. Si luego cambia el vehículo, las fechas o los valores, genere el contrato de nuevo. El cliente recibe un enlace por correo, verifica su correo con un código, sube su cédula y una selfie, y firma. Tú ves aquí el estado.</div>
       <div id="firma-estado" style="margin-top:12px"></div>
     </div>
     <div class="modal-footer">
@@ -5983,6 +5983,21 @@ function copiarEnlaceFirma(token) {
   (navigator.clipboard ? navigator.clipboard.writeText(url) : Promise.reject()).then(() => mostrarToast('Enlace copiado'), () => prompt('Copia este enlace:', url));
 }
 
+// Datos de la reserva que quedan fijados en el contrato al generarlo (el vehículo se toma de la base al momento de leer/firmar)
+function resumenContratoFirma(r, nombre, email, doc) {
+  const desc = (r.descuentoPicoPlaca || 0) + (r.descuentoHorasExtra || 0) + (r.descuentoComercial || 0);
+  const total = r.total || 0, abono = r.abono || 0;
+  return {
+    num_reserva: r.num_reserva,
+    vehiculo: [r.vehiculo, r.placa].filter(Boolean).join(' · '),
+    fechas: `${r.fecha_inicio} al ${r.fecha_fin}`,
+    contrato: {
+      arrendatario: { nombre, tipo_doc: r.tipo_doc || '', num_doc: doc, celular: r.celular || '', email },
+      plazo: { fecha_inicio: r.fecha_inicio, hora_inicio: r.hora_inicio, fecha_fin: r.fecha_fin, hora_fin: r.hora_fin, periodos: r.periodos || 0, destinos: r.ciudadesDestino || [] },
+      valores: { tarifa: r.tarifa || 0, periodos: r.periodos || 0, deposito: r.deposito || 0, entrega_recogida: (r.costoEntrega || 0) + (r.costoRecibido || 0), cobro_adicional: r.cobroAdicional || 0, descuentos: desc, total, abono, saldo: Math.max(total - abono, 0) }
+    }
+  };
+}
 function whatsappEnlaceFirma(token) {
   const r = firmaReservaActual || {};
   const url = `${FIRMA_PAGE}?t=${token}`;
@@ -6003,9 +6018,10 @@ async function generarEnlaceFirma() {
   btn.disabled = true;
   try {
     const lista = await sbFetch('rpc/firma_listar', { method: 'POST', body: JSON.stringify({ p_orden_id: r.id }) }) || [];
-    const activo = lista.find(f => ['pendiente', 'verificado'].includes(f.estado) && f.cliente_email === email);
+    let activo = lista.find(f => ['pendiente', 'verificado'].includes(f.estado) && f.cliente_email === email);
+    if (activo && confirm('Ya hay un enlace activo para esta reserva.\n\nAceptar = crear uno NUEVO con los datos actuales de la reserva y del vehículo (el anterior deja de servir).\nCancelar = seguir usando el enlace actual.')) activo = null;
     if (!activo) {
-      const resumen = { num_reserva: r.num_reserva, vehiculo: [r.vehiculo, r.placa].filter(Boolean).join(' · '), fechas: `${r.fecha_inicio} al ${r.fecha_fin}` };
+      const resumen = resumenContratoFirma(r, nombre, email, doc);
       await sbFetch('rpc/firma_crear', { method: 'POST', body: JSON.stringify({ p_orden_id: r.id, p_nombre: nombre, p_email: email, p_doc: doc, p_resumen: resumen }) });
     }
     mostrarToast('Enlace listo: cópielo o envíelo por WhatsApp');
@@ -6024,7 +6040,7 @@ async function enviarContratoFirma() {
   const btn = document.getElementById('firma-btn-enviar');
   btn.disabled = true; btn.textContent = 'Enviando…';
   try {
-    const resumen = { num_reserva: r.num_reserva, vehiculo: [r.vehiculo, r.placa].filter(Boolean).join(' · '), fechas: `${r.fecha_inicio} al ${r.fecha_fin}` };
+    const resumen = resumenContratoFirma(r, nombre, email, doc);
     const nuevo = await sbFetch('rpc/firma_crear', { method: 'POST', body: JSON.stringify({ p_orden_id: r.id, p_nombre: nombre, p_email: email, p_doc: doc, p_resumen: resumen }) });
     const resp = await fetch(`${MAIL_API}/api/firma/enviar`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ token: nuevo.token }) });
     const d = await resp.json().catch(() => ({}));

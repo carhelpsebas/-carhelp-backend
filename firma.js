@@ -96,6 +96,170 @@ const fechaBogota = (d) => new Intl.DateTimeFormat('es-CO', { timeZone: 'America
 const NOMBRES_EV = { creado: 'Contrato generado', enlace_enviado: 'Enlace de firma enviado al correo', otp_enviado: 'Código de verificación enviado al correo',
   correo_verificado: 'Correo verificado con código', guardado_en_drive: 'Copia guardada en Google Drive', documentos_subidos: 'Cédula, licencia de conducción y selfie cargadas', firmado: 'Contrato firmado' }
 
+
+// ---------- Contrato personalizado: carátula con los datos del vehículo y de la reserva + anexo general ----------
+const _cop = (n) => '$ ' + String(Math.round(Number(n) || 0)).replace(/\B(?=(\d{3})+(?!\d))/g, '.') + ' COP'
+const _fechaHora = (f, h) => {
+  if (!f) return '—'
+  const [y, m, d] = String(f).slice(0, 10).split('-')
+  return `${d}/${m}/${y}${h ? ' a las ' + h : ''}`
+}
+const _limpio = (t) => String(t == null ? '' : t).replace(/[^\x20-\x7E\u00A0-\u00FF\u2014\u2013\u00B7]/g, '?')
+function _envolver(txt, f, size, maxW) {
+  const out = []; let linea = ''
+  for (const w of _limpio(txt).split(' ')) {
+    const t = linea ? linea + ' ' + w : w
+    if (f.widthOfTextAtSize(t, size) > maxW && linea) { out.push(linea); linea = w } else linea = t
+  }
+  if (linea) out.push(linea)
+  return out
+}
+
+// Reúne los datos del contrato: vehículo "en vivo" desde la base (el que tiene la reserva en el momento de leer/firmar)
+// y arrendatario, plazo y valores tal como quedaron fijados al generar el contrato.
+async function datosContrato(supabase, c) {
+  const r = (c.evidencia && c.evidencia.resumen) || {}
+  const k = r.contrato || {}
+  let ord = null, veh = null, cli = null
+  try {
+    if (c.orden_id) {
+      const o = await supabase.from('ordenes').select('numero,cliente_id,vehiculo_id,fecha_salida,fecha_retorno,tarifa_diaria,deposito,abono,costo_entrega,costo_recibido,cobro_adicional,km_incluidos,km_extra_valor,ciudad_destino').eq('id', c.orden_id).maybeSingle()
+      ord = o.data || null
+      if (ord && ord.vehiculo_id) {
+        const v = await supabase.from('vehiculos').select('marca,linea,placa,color,anio,chasis,categoria,combustible_tipo,soat_vence').eq('id', ord.vehiculo_id).maybeSingle()
+        veh = v.data || null
+      }
+      if (ord && ord.cliente_id) {
+        const cl = await supabase.from('clientes').select('nombre,tipo_doc,documento,telefono,email').eq('id', ord.cliente_id).maybeSingle()
+        cli = cl.data || null
+      }
+    }
+  } catch (e) { console.error('[firma] datosContrato', e.message) }
+  const a = k.arrendatario || {}, pl = k.plazo || {}, va = k.valores || {}
+  const fIni = pl.fecha_inicio || (ord && ord.fecha_salida ? ord.fecha_salida.split('T')[0] : ''), hIni = pl.hora_inicio || (ord && ord.fecha_salida ? (ord.fecha_salida.split('T')[1] || '').slice(0, 5) : '')
+  const fFin = pl.fecha_fin || (ord && ord.fecha_retorno ? ord.fecha_retorno.split('T')[0] : ''), hFin = pl.hora_fin || (ord && ord.fecha_retorno ? (ord.fecha_retorno.split('T')[1] || '').slice(0, 5) : '')
+  return {
+    num_reserva: r.num_reserva || (ord && ord.numero) || '',
+    arrendatario: {
+      nombre: a.nombre || c.cliente_nombre || (cli && cli.nombre) || '',
+      documento: [a.tipo_doc || (cli && cli.tipo_doc) || '', a.num_doc || c.cliente_doc || (cli && cli.documento) || ''].filter(Boolean).join(' '),
+      celular: a.celular || (cli && cli.telefono) || '',
+      correo: c.cliente_email || a.email || (cli && cli.email) || '',
+    },
+    vehiculo: veh ? { ...veh } : { marca: r.vehiculo || '', linea: '', placa: '' },
+    plazo: { entrega: _fechaHora(fIni, hIni), devolucion: _fechaHora(fFin, hFin), periodos: pl.periodos || '', destinos: (pl.destinos && pl.destinos.length) ? pl.destinos.join(', ') : (ord && ord.ciudad_destino) || '' },
+    valores: {
+      tarifa: va.tarifa != null ? va.tarifa : (ord && ord.tarifa_diaria) || 0,
+      periodos: va.periodos || pl.periodos || 0,
+      deposito: va.deposito != null ? va.deposito : (ord && ord.deposito) || 0,
+      entrega_recogida: va.entrega_recogida != null ? va.entrega_recogida : ((ord && ord.costo_entrega) || 0) + ((ord && ord.costo_recibido) || 0),
+      cobro_adicional: va.cobro_adicional != null ? va.cobro_adicional : (ord && ord.cobro_adicional) || 0,
+      descuentos: va.descuentos || 0,
+      total: va.total != null ? va.total : null,
+      abono: va.abono != null ? va.abono : (ord && ord.abono) || 0,
+      saldo: va.saldo != null ? va.saldo : null,
+    },
+    km: ord ? { incluidos: ord.km_incluidos, extra: ord.km_extra_valor } : null,
+  }
+}
+
+// Carátula (1 página) + anexo de condiciones generales (15 páginas). Devuelve los bytes del PDF.
+async function crearContratoPersonalizado(d) {
+  const base = await PDFDocument.load(fs.readFileSync(CONTRATO_PDF))
+  const out = await PDFDocument.create()
+  const page = out.addPage([595.28, 841.89])
+  const serif = await out.embedFont(StandardFonts.TimesRoman), serifB = await out.embedFont(StandardFonts.TimesRomanBold)
+  const oro = rgb(0.573, 0.482, 0.208), oro2 = rgb(0.788, 0.682, 0.271), negro = rgb(0.114, 0.114, 0.106), gris = rgb(0.4, 0.4, 0.4)
+  const W = 595.28, H = 841.89, M = 50, ANCHO = W - 2 * M
+  try {
+    const logo = await out.embedPng(fs.readFileSync(LOGO_PNG)); const lw = 90, lh = (logo.height / logo.width) * lw
+    page.drawImage(logo, { x: (W - lw) / 2, y: H - 30 - lh, width: lw, height: lh })
+  } catch (e) { /* sin logo */ }
+  let y = H - 128
+  const centro = (t, f, size, color = negro) => { const w = f.widthOfTextAtSize(t, size); page.drawText(t, { x: (W - w) / 2, y, size, font: f, color }); y -= size + 5 }
+  centro('CONTRATO DE ALQUILER VEHICULAR', serifB, 15)
+  centro('CONDICIONES PARTICULARES' + (d.num_reserva ? '  ·  RESERVA N.º ' + d.num_reserva : ''), serif, 10, gris)
+  page.drawLine({ start: { x: W / 2 - 60, y: y + 1 }, end: { x: W / 2 + 60, y: y + 1 }, thickness: 1, color: oro2 }); y -= 16
+
+  const titulo = (t) => {
+    page.drawText(t, { x: M, y, size: 8, font: serifB, color: oro })
+    page.drawLine({ start: { x: M, y: y - 3 }, end: { x: W - M, y: y - 3 }, thickness: 0.5, color: oro2 })
+    y -= 15
+  }
+  // celdas en 2 columnas
+  const celdas = (items) => {
+    const colW = ANCHO / 2 - 8
+    for (let i = 0; i < items.length; i += 2) {
+      const par = items.slice(i, i + 2)
+      let alto = 0
+      par.forEach(([k, v], j) => {
+        const x = M + j * (colW + 16)
+        page.drawText(String(k).toUpperCase(), { x, y, size: 6.8, font: serifB, color: gris })
+        const ls = _envolver(v || '—', serif, 10, colW).slice(0, 2)
+        ls.forEach((l, n) => page.drawText(l, { x, y: y - 11 - n * 11, size: 10, font: serif, color: negro }))
+        alto = Math.max(alto, 11 + ls.length * 11)
+      })
+      y -= alto + 4
+    }
+    y -= 4
+  }
+  const a = d.arrendatario, v = d.vehiculo
+  titulo('ARRENDADORA')
+  celdas([['Razón social', 'Car Help S.A.S.'], ['NIT', '901.697.903-5 · Pereira, Colombia']])
+  titulo('ARRENDATARIO')
+  celdas([['Nombre completo', a.nombre], ['Documento de identidad', a.documento], ['Celular', a.celular], ['Correo electrónico', a.correo]])
+  titulo('VEHÍCULO ARRENDADO')
+  const nombreVeh = [v.marca, v.linea].filter(Boolean).join(' ')
+  celdas([
+    ['Marca y línea', nombreVeh], ['Placa', v.placa ? String(v.placa).toUpperCase() : ''],
+    ['Color', v.color], ['Modelo (año)', v.anio ? String(v.anio) : ''],
+    ['Clase / gama', v.categoria], ['Combustible', v.combustible_tipo ? String(v.combustible_tipo).charAt(0).toUpperCase() + String(v.combustible_tipo).slice(1) : ''],
+    ['N.º de chasis / VIN', v.chasis], ['SOAT vigente hasta', v.soat_vence ? _fechaHora(v.soat_vence, '').trim() : ''],
+  ])
+  titulo('PLAZO')
+  const plz = [['Entrega del vehículo', d.plazo.entrega], ['Devolución del vehículo', d.plazo.devolucion],
+    ['Períodos de 24 horas', d.plazo.periodos ? String(d.plazo.periodos) : '']]
+  if (d.plazo.destinos) plz.push(['Ciudades de destino', d.plazo.destinos])
+  if (d.km && d.km.incluidos) plz.push(['Kilometraje incluido', String(d.km.incluidos) + ' km'])
+  celdas(plz)
+  titulo('VALORES')
+  const va = d.valores
+  const lineas = [[`Tarifa por período de 24 horas`, _cop(va.tarifa)]]
+  if (va.periodos) lineas.push([`Alquiler (${va.periodos} período${va.periodos === 1 ? '' : 's'} × ${_cop(va.tarifa)})`, _cop(va.periodos * va.tarifa)])
+  if (va.deposito > 0) lineas.push(['Depósito de garantía', _cop(va.deposito)])
+  if (va.entrega_recogida > 0) lineas.push(['Entrega y recogida del vehículo', _cop(va.entrega_recogida)])
+  if (va.cobro_adicional > 0) lineas.push(['Cobros adicionales', _cop(va.cobro_adicional)])
+  if (va.descuentos > 0) lineas.push(['Descuentos', '- ' + _cop(va.descuentos)])
+  const fila = (k, val, negrita) => {
+    const f = negrita ? serifB : serif
+    page.drawText(_limpio(k), { x: M, y, size: 10, font: f, color: negro })
+    const w = f.widthOfTextAtSize(_limpio(val), 10); page.drawText(_limpio(val), { x: W - M - w, y, size: 10, font: f, color: negro }); y -= 14
+  }
+  lineas.forEach(([k, val], i) => { if (i === 0 && va.total != null) return; fila(k, val) })
+  if (va.total != null) {
+    page.drawLine({ start: { x: M, y: y + 9 }, end: { x: W - M, y: y + 9 }, thickness: 0.5, color: oro2 })
+    fila('TOTAL', _cop(va.total), true)
+    fila('Abono recibido', _cop(va.abono))
+    fila('Saldo pendiente', _cop(va.saldo != null ? va.saldo : Math.max(va.total - va.abono, 0)), true)
+  } else {
+    fila('Abono recibido', _cop(va.abono))
+  }
+  y -= 8
+  const legal = 'Estas condiciones particulares y el Anexo de condiciones generales del arrendamiento (páginas siguientes) conforman un solo contrato. El estado del vehículo, el kilometraje y el nivel de combustible se dejan registrados en el Acta de Entrega. Al firmar, el Arrendatario declara que los datos de esta página son correctos y que acepta el contrato completo.'
+  const ls = _envolver(legal, serif, 8.5, ANCHO)
+  ls.forEach((l) => { page.drawText(l, { x: M, y, size: 8.5, font: serif, color: gris }); y -= 11 })
+  page.drawText('Car Help S.A.S. · NIT 901.697.903-5 · Condiciones particulares del contrato de alquiler vehicular', { x: M, y: 24, size: 7.5, font: serif, color: gris })
+
+  const pags = await out.copyPages(base, base.getPageIndices())
+  pags.forEach((pg) => out.addPage(pg))
+  return Buffer.from(await out.save())
+}
+// Si algo falla al personalizar, el cliente igual puede leer y firmar el anexo general (no se bloquea la firma)
+async function contratoParaFirma(supabase, c) {
+  try { return await crearContratoPersonalizado(await datosContrato(supabase, c)) }
+  catch (e) { console.error('[firma] contrato personalizado', e.message); return fs.readFileSync(CONTRATO_PDF) }
+}
+
 async function generarPdfFirmado({ original, c, nom, doc, ahora, ip, ua, contratoHash, eventos, firmaPng }) {
   const pdf = await PDFDocument.load(original)
   const page = pdf.addPage([595.28, 841.89])
@@ -129,13 +293,15 @@ async function generarPdfFirmado({ original, c, nom, doc, ahora, ip, ua, contrat
     y -= 5
   }
   const r = (c.evidencia && c.evidencia.resumen) || {}
-  fila('Documento', 'Anexo de condiciones generales del contrato de alquiler vehicular — Car Help S.A.S. (NIT 901.697.903-5)')
+  fila('Documento', 'Contrato de alquiler vehicular — condiciones particulares (vehículo y reserva) y anexo de condiciones generales — Car Help S.A.S. (NIT 901.697.903-5)')
   const yFirmante = y
   fila('Firmante', `${nom} · Documento ${doc}`)
   fila('Correo verificado', c.cliente_email)
   const li = (c.evidencia && c.evidencia.licencia) || null
   if (li) fila('Licencia de conducción', `N.º ${li.numero} · Categoría ${li.categoria} · Vence ${li.vencimiento}`)
   if (r.num_reserva) fila('Reserva', [r.num_reserva, r.vehiculo, r.fechas].filter(Boolean).join(' · '))
+  const cv = c.evidencia && c.evidencia.contrato_vehiculo
+  if (cv && (cv.placa || cv.marca)) fila('Vehículo del contrato', [[cv.marca, cv.linea].filter(Boolean).join(' '), cv.placa, cv.color, cv.anio, cv.chasis ? 'Chasis ' + cv.chasis : ''].filter(Boolean).join(' · '))
   fila('Fecha y hora de la firma (Colombia)', fechaBogota(ahora))
   fila('Fecha y hora UTC', ahora.toISOString())
   fila('Dirección IP', ip || '—', { mono: true })
@@ -144,7 +310,7 @@ async function generarPdfFirmado({ original, c, nom, doc, ahora, ip, ua, contrat
   const ub = c.evidencia && c.evidencia.ubicacion
   if (ub) fila('Ubicación del dispositivo al firmar (GPS del navegador)', `Lat ${ub.lat}, Lng ${ub.lng} · precisión aprox. ${ub.precision_m} m · maps.google.com/?q=${ub.lat},${ub.lng}`, { size: 9 })
   fila('Dispositivo / navegador', ua || '—', { size: 8 })
-  fila('Huella digital SHA-256 del contrato (páginas originales)', contratoHash, { mono: true, size: 8 })
+  fila('Huella digital SHA-256 del contrato (condiciones particulares + anexo)', contratoHash, { mono: true, size: 8 })
   const ev = (c.evidencia || {})
   if (firmaPng) {   // firma dibujada por el cliente, a la derecha de los datos del firmante
     try {
@@ -362,7 +528,7 @@ export function registrarFirma(app, { supabase }) {
     if (!c || c.estado === 'cancelado') return res.status(404).json({ error: 'Enlace no válido' })
     res.setHeader('Content-Type', 'application/pdf')
     res.setHeader('Content-Disposition', 'inline; filename="Contrato-Car-Help.pdf"')
-    res.send(fs.readFileSync(CONTRATO_PDF))
+    res.send(await contratoParaFirma(supabase, c))
   }))
 
   // ---- 6b) Código QR del enlace (para pasar la firma del computador al celular) ----
@@ -413,7 +579,8 @@ export function registrarFirma(app, { supabase }) {
 
     const ahora = new Date()
     const ip = ipDe(req), ua = uaDe(req)
-    const original = fs.readFileSync(CONTRATO_PDF)
+    const original = await contratoParaFirma(supabase, c)
+    try { const dc = await datosContrato(supabase, c); c.evidencia = { ...c.evidencia, contrato_vehiculo: { ...dc.vehiculo }, contrato_valores: dc.valores } } catch (e) { /* solo auditoría */ }
     const contratoHash = sha256(original)
     const { data: evs } = await supabase.from('firma_eventos').select('evento,created_at').eq('contrato_id', c.id).order('created_at', { ascending: true })
 
