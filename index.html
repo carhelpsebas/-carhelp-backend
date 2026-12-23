@@ -7,8 +7,11 @@
 <link rel="icon" type="image/x-icon" href="favicon.ico">
 <link rel="icon" type="image/png" sizes="32x32" href="data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAACAAAAAgCAYAAABzenr0AAACKUlEQVR4nO2Uz2sTQRTH30wm2TQxJqZka9JESrWiTWzBROpB8V/wlLuCxpPUiydlsuAtvXqwJy8qmJtetIhWWuul0VZoSiVCRFjdNCZmk+bn7j4PVWohAaNQFPZznBne+77vY74AJiYmJiYmfwEikj1uCATxoQURLbvPOUWEPxLDfqcpACfJJAAhkgEQ13fu0CPLmTYhsToAAHJOkzBPAQDCWRHTADA+nkZJAgQA7Fa/L9X5/C2/S/CeGXCFzzLbiRBqTdAbmXK9XnxXKVceHJ6YVvqp11MAIpC7yXNCHjaNU6Fj/sARx1HRv3/C5gyIFuYrOJyRtzoZW0+lbiuSJBkKvtiXfZQ+qHzYGGEUJzU0hktbiGpN+/RZVt8UC42Ve09y1W4udF3BbCLKHMc9p7NLLxd84PsaHHPkjAEhIwZvlH59t/I05Uys8ujms/tRVIujjGLT0PS1NpJFDY0C1Vij2aL2dsNm9OUAAMDynctWNlK3sUE25Q9NWuWPtmwk75Mzo2VaKDSp21JyB4bsw6CpnvK3L0puoZaLS+k2oQRmbk55N953qMOqnQyITjgQHFy9NP1Y+dFvlwu0l7BYYrZTR0HYqmLWK16bW8/PyyQeN2KxRKdWW9QYbemgd5pqpaKr5Wp4KNK6uPb6ytXn6fMXXE7hkEAtdmLtLF+fWZpzv7IXf26318D/LKTX/0YEgpzT7QzYCSTOOeUcKGzbvbdBZWJiYvJf8h3nBfG9JlMZkQAAAABJRU5ErkJggg==">
 <link rel="apple-touch-icon" href="favicon-192.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Syne:wght@400;600;700;800&amp;family=Inter:wght@300;400;500;600&amp;family=Playfair+Display:wght@500;600;700;800&amp;display=swap" media="print" onload="this.media='all'">
+<noscript><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Syne:wght@400;600;700;800&amp;family=Inter:wght@300;400;500;600&amp;family=Playfair+Display:wght@500;600;700;800&amp;display=swap"></noscript>
 <style>
-  @import url('https://fonts.googleapis.com/css2?family=Syne:wght@400;600;700;800&family=Inter:wght@300;400;500;600&family=Playfair+Display:wght@500;600;700;800&display=swap');
 
   *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
 
@@ -851,7 +854,7 @@
   .mi-pie span { color: var(--dorado); font-size: 0.78rem; letter-spacing: .16em; text-transform: uppercase; cursor: pointer; border-bottom: 1px solid rgba(201,168,76,0.35); padding-bottom: 3px; }
   @media (max-width: 600px) { .mi-saludo { font-size: 1.8rem; } .mi-cifra b { font-size: 1.9rem; } }
 </style>
-<script src="https://cdnjs.cloudflare.com/ajax/libs/html2pdf.js/0.10.1/html2pdf.bundle.min.js"></script>
+<script defer src="https://cdnjs.cloudflare.com/ajax/libs/html2pdf.js/0.10.1/html2pdf.bundle.min.js"></script>
 </head>
 <body>
 
@@ -2024,7 +2027,7 @@
       <strong id="ct-mes-label" style="min-width:170px;text-align:center;font-size:1rem"></strong>
       <button class="btn-secundario" onclick="ctCambiarMesCards(1)">▶</button>
       <span style="font-size:0.72rem;color:var(--blanco-suave)">Las tarjetas cuentan las rentas de este mes (por la fecha de la renta)</span>
-      <span style="font-size:0.62rem;color:var(--blanco-suave);margin-left:auto">Versión contable 23/12 16:10</span>
+      <span style="font-size:0.62rem;color:var(--blanco-suave);margin-left:auto">Versión contable 23/12 17:30</span>
     </div>
     <div class="stats-grid">
       <div class="stat-card" style="border-color:rgba(76,175,130,0.3)">
@@ -3415,14 +3418,28 @@ async function cargarDatos() {
   if (cargandoDatos) return;
   cargandoDatos = true;
 
+  // Todas las consultas salen AL MISMO TIEMPO (antes iban una detrás de otra y se sumaban las esperas)
+  const _pre = (t, q) => { const p = sbSelect(t, q); p.catch(() => {}); return p; };
+  const pPico = _pre('pico_placa_ciudades', '&order=ciudad.asc');
+  const pCot = _pre('cotizaciones', '&order=created_at.desc&limit=300');
+  const pHist = _pre('historial_vehiculo_orden', '&order=fecha_inicio.asc');
+  const pCol = _pre('colaboradores');
+  const pVeh = _pre('vehiculos', '&order=created_at.desc');
+  const pOrd = _pre('ordenes', '&order=created_at.desc');
+  const pCli = _pre('clientes');
+  const pTours = _pre('tours', '&activo=eq.true');
+  const pRT = _pre('reservas_tour', '&order=created_at.desc');
+  const pSeg = _pre('solicitudes_seguridad', '&order=created_at.desc');
+  const pSol = _pre('solicitudes_clientes', '&order=created_at.desc');
+
   // Pico y placa por ciudad
   try {
-    picoPlacaCiudades = await sbSelect('pico_placa_ciudades', '&order=ciudad.asc');
+    picoPlacaCiudades = await pPico; lsSet('carhelp:pico_placa', picoPlacaCiudades);
   } catch(e) { console.warn('Error cargando pico y placa:', e.message); picoPlacaCiudades = []; }
 
   // Cotizaciones (guardadas en Supabase para que se vean en todos los dispositivos)
   try {
-    const dataCot = await sbSelect('cotizaciones', '&order=created_at.desc&limit=300');
+    const dataCot = await pCot;
     cotizaciones = dataCot.map(c => ({
       id: c.id, tipo: c.tipo, nombre: c.nombre, total: parseFloat(c.total) || 0,
       fecha: c.created_at, subtitulo: c.subtitulo, estado: c.estado || 'pendiente', datos: c.datos || null
@@ -3454,12 +3471,12 @@ async function cargarDatos() {
 
   // Historial de tramos de vehículo por reserva (para cambios de vehículo)
   try {
-    historialVehiculos = await sbSelect('historial_vehiculo_orden', '&order=fecha_inicio.asc');
+    historialVehiculos = await pHist; lsSet('carhelp:historial_veh', historialVehiculos);
   } catch(e) { console.warn('Error cargando historial de vehículos:', e.message); historialVehiculos = []; }
 
   // Usuarios (colaboradores)
   try {
-    const data = await sbSelect('colaboradores');
+    const data = await pCol;
     usuarios = data.map(u => ({
       id: u.id,
       usuario: u.usuario_login,
@@ -3479,7 +3496,7 @@ async function cargarDatos() {
 
   // Vehículos
   try {
-    const data = await sbSelect('vehiculos', '&order=created_at.desc');
+    const data = await pVeh;
     vehiculos = data.map(adaptarVehiculoDesdeSB);
     lsSet('carhelp:vehiculos', vehiculos);
   } catch(e) {
@@ -3489,15 +3506,15 @@ async function cargarDatos() {
 
   // Reservas (ordenes)
   try {
-    const data = await sbSelect('ordenes', '&order=created_at.desc');
+    const data = await pOrd;
+    // Los clientes llegan en una sola consulta (antes era una consulta por cada reserva)
+    const clientesPorId = {};
+    try { (await pCli || []).forEach(c => { clientesPorId[c.id] = c; }); } catch (eC) { /* si falla, se pide uno por uno abajo */ }
     reservas = await Promise.all(data.map(async (o) => {
-      let cliente = {};
-      try {
-        if (o.cliente_id) {
-          const cdata = await sbSelect('clientes', `&id=eq.${o.cliente_id}`);
-          cliente = cdata[0] || {};
-        }
-      } catch(e2) {}
+      let cliente = (o.cliente_id && clientesPorId[o.cliente_id]) || {};
+      if (o.cliente_id && !cliente.id) {
+        try { const cdata = await sbSelect('clientes', `&id=eq.${o.cliente_id}`); cliente = cdata[0] || {}; } catch(e2) {}
+      }
       const veh = vehiculos.find(v => v.id === o.vehiculo_id) || {};
       const periodoCalc = calcularPeriodosFacturables(o.fecha_salida, o.fecha_retorno);
       const totalCalc = Math.max(periodoCalc.periodosFacturables * (o.tarifa_diaria || 0) + (o.deposito || 0) + (o.costo_entrega || 0) + (o.costo_recibido || 0) + (o.cobro_adicional || 0) - (o.descuento_pico_placa || 0) - (o.descuento_horas_extra || 0) - (o.descuento_comercial || 0), 0);
@@ -3545,6 +3562,7 @@ async function cargarDatos() {
       };
     }));
     lsSet('carhelp:reservas', reservas);
+    try { lsSet('carhelp:reservas', reservas); } catch (eLS) { /* caché local llena: no pasa nada */ }
   } catch(e) {
     console.error('Error cargando reservas de Supabase:', e);
     reservas = lsGet('carhelp:reservas') || [];
@@ -3552,7 +3570,7 @@ async function cargarDatos() {
 
   // Tours
   try {
-    const data = await sbSelect('tours', '&activo=eq.true');
+    const data = await pTours;
     tours = data.map(t => ({
       id: t.id, nombre: t.nombre, descripcion: t.descripcion,
       vehiculo: t.vehiculo_id, duracion: t.duracion, precio: t.precio_persona
@@ -3562,7 +3580,7 @@ async function cargarDatos() {
 
   // Reservas de tour
   try {
-    const data = await sbSelect('reservas_tour', '&order=created_at.desc');
+    const data = await pRT;
     reservasTour = data.map(r => ({
       id: r.id,
       num_reserva: r.numero || r.num_reserva,
@@ -3584,7 +3602,7 @@ async function cargarDatos() {
 
   // Seguridad
   try {
-    const data = await sbSelect('solicitudes_seguridad', '&order=created_at.desc');
+    const data = await pSeg;
     solicitudesSeguridad = data.map(s => ({
       id: s.id,
       num_reserva: s.numero || s.num_reserva,
@@ -3607,7 +3625,7 @@ async function cargarDatos() {
 
   // Solicitudes de clientes
   try {
-    const data = await sbSelect('solicitudes_clientes', '&order=created_at.desc');
+    const data = await pSol;
     solicitudesClientes = data.map(s => ({
       num_reserva: s.num_reserva, nombre: s.nombre, tipo_doc: s.tipo_doc,
       num_doc: s.num_doc, celular: s.celular, email: s.email, direccion: s.direccion,
@@ -5927,9 +5945,15 @@ function htmlBotonContrato(estado) {
   const e = FIRMA_SEMAFORO[estado] || FIRMA_SEMAFORO.none;
   return `<span class="semaforo" title="${e.txt}"><i class="r ${e.luz === 'r' ? 'on' : ''}"></i><i class="a ${e.luz === 'a' ? 'on' : ''}"></i><i class="v ${e.luz === 'v' ? 'on' : ''}"></i></span><span class="ct-txt"><span class="ct-tit">Contrato</span><span class="ct-est">${e.txt}</span></span>`;
 }
-async function cargarEstadosFirma() {
+let firmaEstadosTs = 0;
+async function cargarEstadosFirma(forzar) {
   const ids = reservas.map(r => r.id).filter(Boolean);
   if (!ids.length) return;
+  if (!forzar && Date.now() - firmaEstadosTs < 20000) {   // se consultó hace poco: solo se repintan los botones
+    ids.forEach(id => { const b = document.getElementById('firma-btn-' + id); if (b) b.innerHTML = htmlBotonContrato(firmaEstados[id]); });
+    return;
+  }
+  firmaEstadosTs = Date.now();
   try {
     const filas = await sbFetch('rpc/firma_estados', { method: 'POST', body: JSON.stringify({ p_ids: ids }) }) || [];
     firmaEstados = {};
@@ -6028,7 +6052,7 @@ async function generarEnlaceFirma() {
   } catch (e) { mostrarToast('No se pudo generar: ' + e.message, 'var(--rojo-alerta)'); }
   btn.disabled = false;
   await refrescarEstadoFirma();
-  cargarEstadosFirma();
+  cargarEstadosFirma(true);
 }
 
 async function enviarContratoFirma() {
@@ -6051,7 +6075,7 @@ async function enviarContratoFirma() {
   }
   btn.disabled = false; btn.textContent = 'Enviar contrato a firmar';
   await refrescarEstadoFirma();
-  cargarEstadosFirma();
+  cargarEstadosFirma(true);
 }
 
 const ESTADOS_RES = [
@@ -8122,7 +8146,7 @@ let movimientosContables = [];
 
 async function abrirContabilidad() {
   // Si la app aún está cargando reservas y vehículos (p. ej. justo después de recargar), esperar: sin ellos las rentas salen como "Propio"
-  for (let i = 0; cargandoDatos && i < 120; i++) await new Promise(r => setTimeout(r, 250));
+  for (let i = 0; cargandoDatos && i < 500; i++) await new Promise(r => setTimeout(r, 60));
   // Poblar fecha por defecto y rango de filtro (mes actual)
   const hoy = soloFecha(new Date());
   const inicioMes = soloFecha(new Date(new Date().getFullYear(), new Date().getMonth(), 1));
@@ -8154,11 +8178,13 @@ async function cargarMovimientosContables() {
     let query = '&order=fecha.desc,created_at.desc';
     if (desde) query += `&fecha=gte.${desde}`;
     if (hasta) query += `&fecha=lte.${hasta}`;
-    movimientosContables = await sbSelect('movimientos_contables', query);
-    try {
-      ctTodosMovs = await sbSelect('movimientos_contables', '&order=fecha.desc&limit=3000');
-      ctLiquidaciones = await sbSelect('liquidaciones', '&limit=1000');
-    } catch (e) { console.warn('Libro: no se pudo cargar el detalle completo', e.message); }
+    const [movs, todos, liqs] = await Promise.all([
+      sbSelect('movimientos_contables', query),
+      sbSelect('movimientos_contables', '&order=fecha.desc&limit=3000').catch(e => { console.warn('Libro: no se pudo cargar el detalle completo', e.message); return null; }),
+      sbSelect('liquidaciones', '&limit=1000').catch(e => { console.warn('Libro: no se pudieron cargar las liquidaciones', e.message); return null; }),
+    ]);
+    movimientosContables = movs;
+    if (todos && liqs) { ctTodosMovs = todos; ctLiquidaciones = liqs; }
   } catch(e) {
     console.error('Error cargando movimientos:', e);
     tbody.innerHTML = `<tr><td colspan="7"><div class="estado-vacio"><div class="icono-grande"></div><p>Error cargando movimientos. Verifica la conexión a Supabase.</p></div></td></tr>`;
@@ -9557,7 +9583,7 @@ WhatsApp: +57 310 743 6082`;
 }
 
 function abrirModal(id) { document.getElementById(id).classList.add('visible'); }
-function cerrarModal(id) { document.getElementById(id).classList.remove('visible'); if (id === 'modal-firma' && typeof cargarEstadosFirma === 'function') cargarEstadosFirma(); }
+function cerrarModal(id) { document.getElementById(id).classList.remove('visible'); if (id === 'modal-firma' && typeof cargarEstadosFirma === 'function') cargarEstadosFirma(true); }
 
 // ── Autocomplete clientes en reservas ──
 let _autocompleteTimer = null;
@@ -12013,10 +12039,20 @@ async function actualizarRentasEnCurso() {
   const sesionGuardada = lsGet('carhelp:sesion');
   if (sesionGuardada) {
     sesion = sesionGuardada;
+    // Pintar YA con lo guardado de la última vez; los datos frescos llegan por detrás y repintan
+    try {
+      const c = (k) => lsGet('carhelp:' + k);
+      vehiculos = c('vehiculos') || vehiculos; reservas = c('reservas') || reservas; cotizaciones = c('cotizaciones') || cotizaciones;
+      tours = c('tours') || tours; reservasTour = c('reservas_tour') || reservasTour; solicitudesSeguridad = c('seguridad') || solicitudesSeguridad;
+      solicitudesClientes = c('solicitudes_clientes') || solicitudesClientes; usuarios = c('usuarios') || usuarios;
+      historialVehiculos = c('historial_veh') || historialVehiculos; picoPlacaCiudades = c('pico_placa') || picoPlacaCiudades;
+      clientesData = c('clientes') || clientesData;
+    } catch (eCache) { console.warn('Caché local no disponible:', eCache.message); }
     iniciarApp();
   }
-  // Cargar datos en segundo plano
+  // Cargar datos en segundo plano (clientes sale a la vez que lo demás)
   try {
+    if (sesion) cargarClientes();
     await cargarDatos();
     if (sesion) {
       renderTodo();
@@ -12024,8 +12060,6 @@ async function actualizarRentasEnCurso() {
       // Si el usuario ya está en Contabilidad, rearmar las liquidaciones con los datos recién cargados
       const ctl = document.getElementById('ct-liquidaciones');
       if (ctl && ctl.offsetParent !== null) { try { renderResumenHoy(); } catch (e) {} renderLiquidaciones(); }
-      actualizarRentasEnCurso();
-      cargarClientes();
     }
   } catch(e) {
     console.error('Error cargando datos:', e);
