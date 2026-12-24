@@ -861,6 +861,42 @@
   .btn-refrescar.girando svg { animation: refGiro .8s linear infinite; }
   .btn-refrescar.girando { pointer-events: none; opacity: .8; }
   @keyframes refGiro { to { transform: rotate(360deg); } }
+
+/* Panel de hoy (Reservas) y checklists */
+.hoy-wrap{background:linear-gradient(160deg,rgba(214,186,75,.09),rgba(255,255,255,.02));border:1px solid rgba(214,186,75,.28);border-radius:16px;padding:20px 20px 14px;margin-bottom:22px}
+.hoy-top{display:flex;justify-content:space-between;align-items:flex-start;gap:10px;flex-wrap:wrap}
+.hoy-eyebrow{font-size:.7rem;letter-spacing:.18em;text-transform:uppercase;color:var(--dorado)}
+.hoy-saludo{font-size:1.35rem;font-weight:700;margin-top:2px}.hoy-saludo span{color:var(--dorado)}
+.hoy-resumen{font-size:.86rem;opacity:.8;margin-top:4px}
+.hoy-cifras{display:grid;grid-template-columns:repeat(4,1fr);gap:10px;margin:16px 0}
+.hoy-cifra{background:rgba(0,0,0,.25);border:1px solid rgba(255,255,255,.08);border-radius:12px;padding:10px 6px;text-align:center;cursor:pointer;transition:.15s}
+.hoy-cifra:hover{border-color:var(--dorado);transform:translateY(-1px)}
+.hoy-cifra b{display:block;font-size:1.5rem;color:var(--dorado)}.hoy-cifra small{font-size:.68rem;opacity:.75;letter-spacing:.04em}
+.hoy-cifra.alerta b{color:#ff6b6b}
+.hoy-sec{font-size:.7rem;letter-spacing:.16em;text-transform:uppercase;opacity:.65;margin:14px 0 8px}
+.hoy-ev{display:flex;gap:12px;align-items:center;background:rgba(0,0,0,.22);border:1px solid rgba(255,255,255,.07);border-left:4px solid var(--hc,#ffc83d);border-radius:10px;padding:10px 12px;margin-bottom:8px;cursor:pointer;flex-wrap:wrap}
+.hoy-ev.hecho{opacity:.55}.hoy-ev.sig{box-shadow:0 0 0 1px var(--dorado)}
+.hoy-hora{min-width:58px;text-align:center;font-weight:800;color:var(--hc,#ffc83d);font-size:1.05rem}
+.hoy-hora small{display:block;font-size:.58rem;letter-spacing:.1em;font-weight:600;opacity:.9}
+.hoy-info{flex:1;min-width:150px}.hoy-nom{font-weight:600;font-size:.92rem}.hoy-sub{font-size:.76rem;opacity:.72;margin-top:1px}
+.hoy-acc{display:flex;gap:6px;flex-wrap:wrap}.hoy-acc a,.hoy-acc button{font-size:.74rem;padding:6px 10px;border-radius:8px;border:1px solid rgba(255,255,255,.18);background:transparent;color:inherit;text-decoration:none;cursor:pointer}
+.hoy-acc .pri{background:var(--dorado);color:#1a1405;border-color:var(--dorado);font-weight:700}
+.hoy-chip{display:inline-block;font-size:.66rem;padding:1px 7px;border-radius:20px;border:1px solid currentColor;margin-left:6px}
+.hoy-eq{display:flex;align-items:center;gap:10px;margin-bottom:8px;cursor:pointer}
+.hoy-eq-n{width:120px;font-size:.82rem;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.hoy-bar{flex:1;height:9px;background:rgba(255,255,255,.1);border-radius:6px;overflow:hidden}.hoy-bar i{display:block;height:100%;background:#3ddc84;border-radius:6px}
+.hoy-eq-t{font-size:.74rem;opacity:.8;min-width:96px;text-align:right}
+.hoy-pie{display:flex;gap:8px;flex-wrap:wrap;margin-top:12px}
+.cl-g{font-size:.68rem;letter-spacing:.14em;text-transform:uppercase;color:var(--dorado);margin:14px 0 6px}
+.cl-it{display:flex;gap:8px;align-items:center;padding:7px 0;border-bottom:1px solid rgba(255,255,255,.07);flex-wrap:wrap}
+.cl-it .t{flex:1;min-width:150px;font-size:.88rem}
+.cl-b{width:34px;height:34px;border-radius:9px;border:1.5px solid rgba(255,255,255,.28);background:transparent;color:inherit;cursor:pointer;font-size:1rem}
+.cl-b.ok.on{background:#3ddc84;border-color:#3ddc84;color:#08210f}.cl-b.nov.on{background:#ffc83d;border-color:#ffc83d;color:#2b2100}
+.cl-obs{width:100%;margin-top:4px;padding:8px 10px;border-radius:8px;border:1px solid rgba(255,255,255,.2);background:rgba(0,0,0,.35);color:inherit;font:inherit;font-size:.85rem;box-sizing:border-box}
+#modal-checklist .form-grupo label{display:block;font-size:.74rem;opacity:.75;margin-bottom:4px}#modal-checklist textarea{width:100%;box-sizing:border-box;padding:8px 10px;border-radius:8px;border:1px solid rgba(255,255,255,.2);background:rgba(0,0,0,.35);color:inherit;font:inherit}
+.cl-prog{height:8px;background:rgba(255,255,255,.1);border-radius:6px;overflow:hidden;margin:8px 0 2px}.cl-prog i{display:block;height:100%;background:#3ddc84}
+@media(max-width:560px){.hoy-cifras{grid-template-columns:repeat(2,1fr)}.hoy-eq-n{width:84px}}
+
 </style>
 <script defer src="https://cdnjs.cloudflare.com/ajax/libs/html2pdf.js/0.10.1/html2pdf.bundle.min.js"></script>
 </head>
@@ -1066,6 +1102,7 @@
 
   <!-- ═══ VISTA: RESERVAS (Rentacar) ═══ -->
   <div class="vista" id="vista-reservas">
+    <div id="panel-hoy"></div>
     <div style="display:flex;justify-content:flex-end;margin-bottom:16px">
       <button class="btn-primario" id="btn-toggle-nueva-reserva" onclick="manejarClickNuevaReserva()">
         <span id="icono-toggle-nueva-reserva">+</span>&nbsp; Nueva reserva
@@ -2040,7 +2077,7 @@
       <strong id="ct-mes-label" style="min-width:170px;text-align:center;font-size:1rem"></strong>
       <button class="btn-secundario" onclick="ctCambiarMesCards(1)">▶</button>
       <span style="font-size:0.72rem;color:var(--blanco-suave)">Las tarjetas cuentan las rentas de este mes (por la fecha de la renta)</span>
-      <span id="ver-app" style="font-size:0.62rem;color:var(--blanco-suave);margin-left:auto">Versión contable 23/12 19:00</span>
+      <span id="ver-app" style="font-size:0.62rem;color:var(--blanco-suave);margin-left:auto">Versión contable 23/12 23:00</span>
     </div>
     <div class="stats-grid">
       <div class="stat-card" style="border-color:rgba(76,175,130,0.3)">
@@ -2524,6 +2561,20 @@
         <button class="btn-secundario" onclick="cerrarModal('modal-tarea')">Cancelar</button>
         <button class="btn-primario" id="t_guardar" onclick="guardarTarea()">Crear tarea</button>
       </div>
+    </div>
+  </div>
+</div>
+
+<div class="modal-overlay" id="modal-checklist">
+  <div class="modal" style="max-width:560px;max-height:92vh;overflow-y:auto">
+    <div class="modal-header"><div><div class="modal-titulo" id="cl-titulo">Checklist</div><div style="font-size:.76rem;color:var(--blanco-suave)" id="cl-sub"></div></div><button class="modal-close" onclick="cerrarModal('modal-checklist')">✕</button></div>
+    <div class="modal-body">
+      <div class="cl-prog"><i id="cl-barra" style="width:0"></i></div>
+      <div style="font-size:.74rem;opacity:.75" id="cl-cont"></div>
+      <div id="cl-lista"></div>
+      <div class="form-grupo" style="margin-top:12px"><label>Observación general (opcional)</label><textarea id="cl-nota" rows="2"></textarea></div>
+      <div style="font-size:.72rem;opacity:.7">✓ = todo bien · ⚠ = hay una novedad (escríbala). Todos los puntos deben quedar con ✓ o ⚠ para finalizar.</div>
+      <div style="display:flex;justify-content:flex-end;gap:8px;margin-top:14px" id="cl-pie"></div>
     </div>
   </div>
 </div>
@@ -3713,6 +3764,7 @@ function cambiarVista(id, el) {
   if (id === 'solicitudes') cargarSolicitudes();
   if (id === 'contabilidad') abrirContabilidad();
   if (id === 'tareas') abrirTareas();
+  if (id === 'reservas') hoyIniciar();
 }
 function cambiarVistaPorId(id) {
   const btn = Array.from(document.querySelectorAll('.nav-tab')).find(b => b.getAttribute('onclick').includes(`'${id}'`));
@@ -5899,6 +5951,7 @@ function infoSemaforoReserva(r) {
   return { cls: 'rs rs-conf', col: '#ff4d4d', txt: 'PENDIENTE', det: 'falta confirmar', grupo: 'porentregar' };
 }
 function renderReservas() {
+  try { hoyRender(); } catch (e) { console.warn('Panel de hoy:', e.message); }
   const cont = document.getElementById('lista-reservas');
   const infos = reservas.map(infoSemaforoReserva);
   const cuenta = g => infos.filter(i => i.grupo === g).length;
@@ -7294,12 +7347,22 @@ let tarCierreId = null;
 const tarAbiertos = new Set();
 function tarToggleGrupo(k) { k = decodeURIComponent(k); if (tarAbiertos.has(k)) tarAbiertos.delete(k); else tarAbiertos.add(k); tarRender(); }
 const TAREAS_TIPOS = {
-  kit_carretera: { nombre: 'Kit de carretera',        titulo: 'Revisar kit de carretera', detalle: 'Extintor vigente, botiquín, 2 señales triangulares, gato y llave de cruz, linterna, cables de pasacorriente, llanta de repuesto.' },
+  kit_carretera: { nombre: 'Kit de carretera',        titulo: 'Revisar kit de carretera', detalle: 'Extintor vigente, botiquín, 2 señales triangulares, gato y llave de cruz, linterna, cables de pasacorriente, llanta de repuesto.', items: [
+    ['Kit de carretera','Extintor vigente'],['Kit de carretera','Botiquín completo'],['Kit de carretera','2 señales triangulares'],['Kit de carretera','Gato y llave de cruz'],['Kit de carretera','Linterna'],['Kit de carretera','Cables de pasacorriente'],['Kit de carretera','Llanta de repuesto'] ] },
   fotomultas:    { nombre: 'Fotomultas (SIMIT)',       titulo: 'Consultar fotomultas del vehículo', detalle: 'Consultar placa en SIMIT y reportar si hay comparendos o multas.' },
   niveles:       { nombre: 'Niveles',                  titulo: 'Revisar niveles (aceite, agua, frenos)', detalle: 'Aceite, refrigerante, líquido de frenos y limpiaparabrisas.' },
   llantas:       { nombre: 'Llantas',                  titulo: 'Revisar presión y estado de llantas', detalle: 'Presión, desgaste y llanta de repuesto.' },
   lavado:        { nombre: 'Lavado',                   titulo: 'Lavado y aspirado', detalle: '' },
   documentos:    { nombre: 'Documentos',               titulo: 'Verificar SOAT, tecnomecánica y tarjeta de propiedad', detalle: 'Revisar fechas de vencimiento.' },
+  prealistamiento: { nombre: 'Checklist de prealistamiento', titulo: 'Prealistamiento del vehículo', detalle: 'Revisión completa antes de entregarlo al cliente.', items: [
+    ['Fluidos','Aceite del motor (nivel y color)'],['Fluidos','Refrigerante / agua del radiador'],['Fluidos','Líquido de frenos'],['Fluidos','Líquido de dirección'],['Fluidos','Agua del limpiaparabrisas'],
+    ['Llantas','Presión de las 4 llantas'],['Llantas','Desgaste y estado (sin cortes ni burbujas)'],['Llantas','Llanta de repuesto con presión'],
+    ['Luces y tablero','Luces delanteras, traseras, freno y direccionales'],['Luces y tablero','Tablero sin testigos encendidos'],['Luces y tablero','Pito, limpiaparabrisas y aire acondicionado'],
+    ['Kit de carretera','Extintor vigente, botiquín y señales triangulares'],['Kit de carretera','Gato, llave de cruz, linterna y cables'],
+    ['Documentos','SOAT y tecnomecánica vigentes'],['Documentos','Tarjeta de propiedad y manuales'],
+    ['Aseo y entrega','Lavado exterior y aspirado interior'],['Aseo y entrega','Combustible / carga según política'],['Aseo y entrega','Fotos de la carrocería (golpes o rayones)'] ] },
+  fluidos: { nombre: 'Revisión de fluidos', titulo: 'Revisión de fluidos', detalle: 'Niveles y fugas.', items: [
+    ['Fluidos','Aceite del motor'],['Fluidos','Refrigerante'],['Fluidos','Líquido de frenos'],['Fluidos','Líquido de dirección'],['Fluidos','Limpiaparabrisas'],['Fluidos','Sin fugas debajo del vehículo'] ] },
   otra:          { nombre: 'Otra tarea',               titulo: '', detalle: '' }
 };
 function tarHoy() { return new Date().toLocaleDateString('en-CA', { timeZone: 'America/Bogota' }); }
@@ -7377,7 +7440,7 @@ function tarRender() {
     return `<div class="item-card" style="border-left:4px solid ${col};${hecha ? 'opacity:.7' : ''}">
       <input type="checkbox" ${hecha ? 'checked disabled' : ''} ${(!puede && !hecha) ? 'disabled' : ''} onchange="${hecha ? '' : `tarMarcar('${t.id}',this)`}" style="width:26px;height:26px;accent-color:#3ddc84;cursor:pointer;flex-shrink:0">
       <div class="item-info" style="flex:1;text-align:left;min-width:0">
-        <div class="item-titulo" style="${hecha ? 'text-decoration:line-through' : ''}">${escCorreo(t.titulo)}${v ? ` <span class="num-reserva">${escCorreo(v.nombre)} · ${escCorreo(v.placa || '')}</span>` : ''}</div>
+        <div class="item-titulo" style="${hecha ? 'text-decoration:line-through' : ''}">${escCorreo(t.titulo)}${tarProg(t)}${v ? ` <span class="num-reserva">${escCorreo(v.nombre)} · ${escCorreo(v.placa || '')}</span>` : ''}</div>
         ${t.detalle ? `<div class="item-detalle">${escCorreo(t.detalle)}</div>` : ''}
         <div class="item-detalle" style="font-size:0.72rem">
           ${TAREAS_TIPOS[t.tipo] ? escCorreo(TAREAS_TIPOS[t.tipo].nombre) : 'Tarea'}
@@ -7388,7 +7451,7 @@ function tarRender() {
           ${hecha && t.nota_cierre ? `<br>📝 ${escCorreo(t.nota_cierre)}` : ''}
         </div>
       </div>
-      ${tarEsAdmin() ? `<div style="display:flex;gap:6px">${(hecha && t.repetir === 'ninguna') ? `<button class="btn-secundario" onclick="tarReabrir('${t.id}')">Reabrir</button>` : ''}<button class="btn-peligro" onclick="tarEliminar('${t.id}')">Eliminar</button></div>` : ''}
+      ${(t.checklist && t.checklist.length) ? `<button class="btn-secundario" onclick="tarAbrirChecklist('${t.id}')">${hecha ? 'Ver checklist' : 'Abrir'}</button>` : ''}${tarEsAdmin() ? `<div style="display:flex;gap:6px">${(hecha && t.repetir === 'ninguna') ? `<button class="btn-secundario" onclick="tarReabrir('${t.id}')">Reabrir</button>` : ''}<button class="btn-peligro" onclick="tarEliminar('${t.id}')">Eliminar</button></div>` : ''}
     </div>`;
   };
   // Las tareas del mismo tipo para varios carros se agrupan en una sola fila (se abre al tocarla)
@@ -7413,31 +7476,98 @@ function tarRender() {
   const hechasAbierto = tarAbiertos.has('__hechas');
   const html = orden.map(k => filaGrupo(grupos[k])).join('') +
     (hechas.length ? `<div class="item-card" style="cursor:pointer;opacity:.85;border-left:4px solid #3ddc84" onclick="tarToggleGrupo('__hechas')"><div class="item-info" style="flex:1;text-align:left;min-width:0"><div class="item-titulo">Hechas</div></div><span class="estado-pill" style="border-color:#3ddc84;color:#3ddc84">${hechasAbierto ? '▲' : '▼'} ${hechas.length}</span></div>` + (hechasAbierto ? hechas.map(t => fila(t, 'hecha')).join('') : '') : '');
-  miDiaRender();
+  miDiaRender(); hoyRender();
   document.getElementById('tar-lista').innerHTML = html || '<div class="estado-vacio"><p>No hay tareas para este día.</p></div>';
 }
 
 function tarMarcar(id, chk) {
   chk.checked = false;
   const t = tareas.find(x => x.id === id); if (!t) return;
+  if (t.checklist && t.checklist.length) { tarAbrirChecklist(id); return; }
   tarCierreId = id;
   document.getElementById('tc-titulo').textContent = t.titulo;
   document.getElementById('tc-nota').value = '';
   abrirModal('modal-tarea-cierre');
 }
+async function tarCompletar(t, nota, checklist) {
+  const cambios = { estado: 'hecha', completada_en: new Date().toISOString(), completada_por: (sesion && sesion.id) || null, nota_cierre: nota || null };
+  if (checklist) cambios.checklist = checklist;
+  await sbUpdate('tareas', t.id, cambios);
+  if (t.repetir && t.repetir !== 'ninguna') {
+    const base = t.fecha > tarHoy() ? t.fecha : tarHoy();
+    let sig = t.repetir === 'diaria' ? tarSumar(base, 1) : t.repetir === 'semanal' ? tarSumar(base, 7) : t.repetir === 'quincenal' ? tarSumar(base, 15) : tarSumarMes(base);
+    const nueva = { titulo: t.titulo, tipo: t.tipo, detalle: t.detalle, vehiculo_id: t.vehiculo_id, asignado_a: t.asignado_a, fecha: sig, repetir: t.repetir, creada_por: t.creada_por };
+    if (t.checklist) nueva.checklist = t.checklist.map(i => ({ g: i.g, t: i.t, ok: false, nov: false, obs: '' }));
+    await sbInsert('tareas', nueva);
+  }
+}
 async function confirmarTareaHecha() {
   const t = tareas.find(x => x.id === tarCierreId); if (!t) return;
   const nota = document.getElementById('tc-nota').value.trim();
   try {
-    await sbUpdate('tareas', t.id, { estado: 'hecha', completada_en: new Date().toISOString(), completada_por: (sesion && sesion.id) || null, nota_cierre: nota || null });
-    if (t.repetir && t.repetir !== 'ninguna') {
-      const base = t.fecha > tarHoy() ? t.fecha : tarHoy();
-      let sig = t.repetir === 'diaria' ? tarSumar(base, 1) : t.repetir === 'semanal' ? tarSumar(base, 7) : t.repetir === 'quincenal' ? tarSumar(base, 15) : tarSumarMes(base);
-      await sbInsert('tareas', { titulo: t.titulo, tipo: t.tipo, detalle: t.detalle, vehiculo_id: t.vehiculo_id, asignado_a: t.asignado_a, fecha: sig, repetir: t.repetir, creada_por: t.creada_por });
-    }
+    await tarCompletar(t, nota);
     cerrarModal('modal-tarea-cierre');
     await tarCargar(); tarRender();
     mostrarToast('Tarea hecha ✔');
+  } catch (e) { console.error(e); mostrarToast('No se pudo guardar: ' + e.message, '#E05252'); }
+}
+
+/* Checklists */
+let clId = null, clDatos = [];
+function tarProg(t) {
+  if (!t.checklist || !t.checklist.length) return '';
+  const n = t.checklist.filter(i => i.ok || i.nov).length;
+  return ` <span class="hoy-chip" style="color:${n === t.checklist.length ? '#3ddc84' : '#ffc83d'}">☑ ${n}/${t.checklist.length}</span>`;
+}
+function clPuede(t) { return t.estado !== 'hecha' && (tarEsAdmin() || (sesion && t.asignado_a === sesion.id) || !t.asignado_a); }
+function tarAbrirChecklist(id) {
+  const t = tareas.find(x => x.id === id); if (!t || !t.checklist) return;
+  clId = id; clDatos = JSON.parse(JSON.stringify(t.checklist));
+  const v = vehiculos.find(x => x.id === t.vehiculo_id);
+  document.getElementById('cl-titulo').textContent = t.titulo;
+  document.getElementById('cl-sub').textContent = (v ? v.nombre + ' · ' + (v.placa || '') : 'Sin vehículo') + (t.estado === 'hecha' ? ' · terminada' + (t.completada_por ? ' por ' + tarNombreColab(t.completada_por) : '') : '');
+  document.getElementById('cl-nota').value = t.nota_cierre || '';
+  document.getElementById('cl-nota').disabled = !clPuede(t);
+  document.getElementById('cl-pie').innerHTML = clPuede(t)
+    ? `<button class="btn-secundario" onclick="clGuardar(false)">Guardar avance</button><button class="btn-primario" onclick="clGuardar(true)">✔ Finalizar</button>`
+    : `<button class="btn-secundario" onclick="cerrarModal('modal-checklist')">Cerrar</button>`;
+  clRender(); abrirModal('modal-checklist');
+}
+function clRender() {
+  const t = tareas.find(x => x.id === clId); if (!t) return;
+  const puede = clPuede(t), E = escCorreo;
+  let g = null, html = '';
+  clDatos.forEach((it, i) => {
+    if (it.g !== g) { g = it.g; html += `<div class="cl-g">${E(g)}</div>`; }
+    html += `<div class="cl-it"><div class="t">${E(it.t)}</div>
+      <button class="cl-b ok ${it.ok ? 'on' : ''}" ${puede ? '' : 'disabled'} onclick="clSet(${i},'ok')">✓</button>
+      <button class="cl-b nov ${it.nov ? 'on' : ''}" ${puede ? '' : 'disabled'} onclick="clSet(${i},'nov')">⚠</button>
+      ${it.nov ? `<input class="cl-obs" type="text" ${puede ? '' : 'disabled'} placeholder="¿Cuál es la novedad?" value="${E(it.obs || '')}" oninput="clDatos[${i}].obs=this.value">` : ''}</div>`;
+  });
+  document.getElementById('cl-lista').innerHTML = html;
+  const n = clDatos.filter(i => i.ok || i.nov).length, nn = clDatos.filter(i => i.nov).length;
+  document.getElementById('cl-barra').style.width = (clDatos.length ? n * 100 / clDatos.length : 0) + '%';
+  document.getElementById('cl-cont').textContent = `${n} de ${clDatos.length} revisados` + (nn ? ` · ${nn} con novedad` : '');
+}
+function clSet(i, modo) {
+  const it = clDatos[i];
+  if (modo === 'ok') { it.ok = !it.ok; if (it.ok) it.nov = false; } else { it.nov = !it.nov; if (it.nov) it.ok = false; }
+  clRender();
+}
+async function clGuardar(fin) {
+  const t = tareas.find(x => x.id === clId); if (!t) return;
+  if (fin) {
+    if (clDatos.some(i => !i.ok && !i.nov)) { mostrarToast('Faltan puntos por revisar (✓ o ⚠)', '#E05252'); return; }
+    if (clDatos.some(i => i.nov && !(i.obs || '').trim())) { mostrarToast('Escriba la novedad en los puntos con ⚠', '#E05252'); return; }
+  }
+  const nov = clDatos.filter(i => i.nov).map(i => `${i.t}: ${i.obs}`);
+  const nota = [document.getElementById('cl-nota').value.trim(), nov.length ? 'Novedades → ' + nov.join(' | ') : ''].filter(Boolean).join(' · ');
+  try {
+    if (fin) await tarCompletar(t, nota || null, clDatos);
+    else await sbUpdate('tareas', t.id, { checklist: clDatos });
+    cerrarModal('modal-checklist');
+    await tarCargar(); tarRender();
+    mostrarToast(fin ? (nov.length ? 'Checklist terminado con ' + nov.length + ' novedad(es)' : 'Checklist terminado ✔') : 'Avance guardado');
   } catch (e) { console.error(e); mostrarToast('No se pudo guardar: ' + e.message, '#E05252'); }
 }
 async function tarReabrir(id) {
@@ -7474,6 +7604,8 @@ async function guardarTarea() {
     fecha: document.getElementById('t_fecha').value || tarHoy(),
     repetir: document.getElementById('t_repetir').value, creada_por: (sesion && sesion.id) || null
   };
+  const tdef = TAREAS_TIPOS[base.tipo] || {};
+  if (tdef.items) base.checklist = tdef.items.map(([g, t]) => ({ g, t, ok: false, nov: false, obs: '' }));
   const filas = vSel === '__todos' ? vehiculos.map(v => Object.assign({}, base, { vehiculo_id: v.id })) : [Object.assign({}, base, { vehiculo_id: vSel || null })];
   if (!filas.length) { mostrarToast('No hay vehículos creados', '#E05252'); return; }
   try {
@@ -7553,7 +7685,7 @@ function miDiaRender() {
     const dias = esVenc ? Math.round((new Date(hoy) - new Date(t.fecha)) / 86400000) : 0;
     return `<div class="mi-tarea">
       <button class="mi-check ${esVenc ? 'venc' : ''}" title="Marcar como hecha" onclick="tarMarcar('${t.id}',{checked:false})"></button>
-      <div style="flex:1;min-width:0"><div class="mi-t-tit">${enGrupo && v ? E(v.nombre) + ' · ' + E(v.placa || '') : E(t.titulo)}</div>
+      <div style="flex:1;min-width:0"><div class="mi-t-tit">${enGrupo && v ? E(v.nombre) + ' · ' + E(v.placa || '') : E(t.titulo)}${tarProg(t)}</div>
       <div class="mi-t-sub">${(!enGrupo && v) ? E(v.nombre) + ' · ' + E(v.placa || '') : ''}${(t.detalle && !enGrupo) ? (v ? ' — ' : '') + E(t.detalle) : ''}${esVenc ? `<br><span class="venc">Pendiente desde hace ${dias} día(s)</span>` : ''}</div></div></div>`;
   };
   const grupos = {}, orden = [];
@@ -7589,6 +7721,85 @@ function miDiaRender() {
     <div>${tarHtml}</div>
     ${tienePermiso('tareas') ? '<div class="mi-pie"><span onclick="cambiarVistaPorId(\'tareas\')">Ver todas mis tareas</span></div>' : ''}`;
 }
+
+
+/* ════════════════════════════════════════════
+   PANEL DE HOY (arriba de Reservas)
+   ════════════════════════════════════════════ */
+let hoyCerrado = false;
+async function hoyIniciar() { await tarCargar(); hoyRender(); }
+function hoyToggle() { hoyCerrado = !hoyCerrado; hoyRender(); }
+function hoyVerTareas(colabId) { tarColab = colabId || ''; tarFecha = tarHoy(); cambiarVistaPorId('tareas'); }
+function hoyRender() {
+  const cont = document.getElementById('panel-hoy');
+  if (!cont || !sesion) return;
+  const hoy = tarHoy(), E = escCorreo, admin = tarEsAdmin();
+  const hora = parseInt(new Date().toLocaleString('en-US', { hour: 'numeric', hour12: false, timeZone: 'America/Bogota' }), 10);
+  const ahoraHM = new Date().toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit', timeZone: 'America/Bogota' });
+  const saludo = hora < 12 ? 'Buenos días' : hora < 19 ? 'Buenas tardes' : 'Buenas noches';
+  const nombre = (sesion.nombre || '').split(' ')[0];
+  const vivas = reservas.filter(r => r.estado !== 'finalizada' && r.estado !== 'cancelada');
+  const ents = reservas.filter(r => r.fecha_inicio === hoy && r.estado !== 'finalizada' && r.estado !== 'cancelada');
+  const devs = reservas.filter(r => r.fecha_fin === hoy && r.estado !== 'cancelada');
+  const evs = ents.map(r => ({ r, tipo: 'entrega', h: r.hora_inicio || '99:99', hecho: r.estado === 'entregado' || r.estado === 'finalizada' }))
+    .concat(devs.map(r => ({ r, tipo: 'devolucion', h: r.hora_fin || '99:99', hecho: r.estado === 'finalizada' })))
+    .sort((a, b) => a.h.localeCompare(b.h));
+  const sig = evs.find(e => !e.hecho && e.h >= ahoraHM) || evs.find(e => !e.hecho);
+  const porEnt = ents.filter(r => r.estado !== 'entregado').length;
+  const porDev = devs.filter(r => r.estado !== 'finalizada').length;
+  const mis = tareas.filter(t => admin || t.asignado_a === sesion.id || !t.asignado_a);
+  const pend = mis.filter(t => t.estado !== 'hecha' && t.fecha <= hoy);
+  const venc = pend.filter(t => t.fecha < hoy);
+  const partes = [];
+  if (porEnt) partes.push(`<b>${porEnt}</b> entrega${porEnt === 1 ? '' : 's'} por hacer`);
+  if (porDev) partes.push(`<b>${porDev}</b> devolución${porDev === 1 ? '' : 'es'} esperada${porDev === 1 ? '' : 's'}`);
+  if (pend.length) partes.push(`<b>${pend.length}</b> tarea${pend.length === 1 ? '' : 's'} pendiente${pend.length === 1 ? '' : 's'}`);
+  const resumen = partes.length ? 'Hoy tenemos ' + partes.join(', ') + '.' : 'Hoy no hay entregas, devoluciones ni tareas pendientes. ¡Día tranquilo!';
+  const tabla = [['Entregas', porEnt], ['Devoluciones', porDev], ['Tareas', pend.length], ['Atrasadas', venc.length]];
+  const cifras = tabla.map(([n, v], i) => `<div class="hoy-cifra ${i === 3 && v ? 'alerta' : ''}" onclick="${i < 2 ? "document.getElementById('hoy-lista').scrollIntoView({behavior:'smooth'})" : `hoyVerTareas('${admin ? '' : sesion.id}')`}"><b>${v}</b><small>${n}</small></div>`).join('');
+
+  const evHtml = evs.length ? evs.map(e => {
+    const r = e.r, ent = e.tipo === 'entrega';
+    const col = e.hecho ? '#3ddc84' : ent ? '#ffc83d' : '#6cb6ff';
+    const tel = String(r.celular || '').replace(/\D/g, '');
+    const wa = tel ? 'https://wa.me/' + (tel.length === 10 ? '57' + tel : tel) : '';
+    const saldo = Number(r.saldoPendiente) || 0;
+    const btnAcc = (!e.hecho && ent && tienePermiso('entregas')) ? `<button class="pri" onclick="abrirEntregas()">Entregar</button>` : (!e.hecho && !ent && tienePermiso('devoluciones')) ? `<button class="pri" onclick="abrirDevolucion()">Recibir</button>` : '';
+    const atras = !e.hecho && e.h < ahoraHM && e.h !== '99:99';
+    return `<div class="hoy-ev ${e.hecho ? 'hecho' : ''} ${sig === e ? 'sig' : ''}" style="--hc:${col}" onclick="abrirResumenRenta('${r.id}')">
+      <div class="hoy-hora">${E(e.h === '99:99' ? '--:--' : e.h)}<small>${ent ? 'ENTREGA' : 'DEVOLUCIÓN'}</small></div>
+      <div class="hoy-info"><div class="hoy-nom">${E(r.nombre)}${sig === e ? '<span class="hoy-chip" style="color:#D6BA4B">Siguiente</span>' : ''}${e.hecho ? '<span class="hoy-chip" style="color:#3ddc84">Hecho</span>' : atras ? '<span class="hoy-chip" style="color:#ff6b6b">Hora pasada</span>' : ''}</div>
+        <div class="hoy-sub">${E(r.vehiculo)} ${E(r.placa || '')} · ${E(r.num_reserva)}${saldo > 0 ? ' · saldo ' + formatCOP(saldo) : ''}</div></div>
+      <div class="hoy-acc" onclick="event.stopPropagation()">${wa ? `<a href="${wa}" target="_blank" rel="noopener">WhatsApp</a>` : ''}${btnAcc}</div></div>`;
+  }).join('') : '<div style="opacity:.6;font-size:.85rem;padding:6px 0">No hay entregas ni devoluciones programadas para hoy.</div>';
+
+  let tarHtml = '';
+  if (admin) {
+    const equipo = usuarios.filter(u => u.id && u.rol !== 'administrador');
+    const filas = equipo.map(u => {
+      const suyas = tareas.filter(t => t.asignado_a === u.id);
+      const dia = suyas.filter(t => t.fecha === hoy || (t.fecha < hoy && t.estado !== 'hecha'));
+      const hechas = dia.filter(t => t.estado === 'hecha').length, vc = suyas.filter(t => t.fecha < hoy && t.estado !== 'hecha').length;
+      const pc = dia.length ? Math.round(hechas * 100 / dia.length) : 0;
+      return `<div class="hoy-eq" onclick="hoyVerTareas('${u.id}')"><div class="hoy-eq-n">${E(u.nombre.split(' ')[0])}</div><div class="hoy-bar"><i style="width:${pc}%"></i></div>
+        <div class="hoy-eq-t">${dia.length ? hechas + ' de ' + dia.length + ' hechas' : 'sin tareas hoy'}${vc ? ` · <span style="color:#ff6b6b">${vc} atras.</span>` : ''}</div></div>`;
+    }).join('');
+    tarHtml = `<div class="hoy-sec">Equipo · avance de hoy</div>${filas || '<div style="opacity:.6;font-size:.85rem">Aún no hay colaboradores.</div>'}
+      <div class="hoy-pie"><button class="btn-primario" onclick="hoyDelegar()">+ Delegar tarea o checklist</button><button class="btn-secundario" onclick="hoyVerTareas('')">Ver todas las tareas</button></div>`;
+  } else {
+    const top = pend.slice(0, 5);
+    tarHtml = `<div class="hoy-sec">Mis tareas de hoy</div>` + (top.length ? top.map(t => {
+      const v = vehiculos.find(x => x.id === t.vehiculo_id);
+      return `<div class="hoy-ev" style="--hc:${t.fecha < hoy ? '#ff6b6b' : '#ffc83d'}" onclick="tarMarcar('${t.id}',{checked:false})"><div class="hoy-info"><div class="hoy-nom">${E(t.titulo)}${tarProg(t)}</div><div class="hoy-sub">${v ? E(v.nombre) + ' · ' + E(v.placa || '') : ''}${t.fecha < hoy ? ' · atrasada' : ''}</div></div><div class="hoy-acc"><button class="pri">${t.checklist ? 'Abrir checklist' : 'Marcar hecha'}</button></div></div>`;
+    }).join('') + (pend.length > 5 ? `<div class="hoy-pie"><button class="btn-secundario" onclick="hoyVerTareas('${sesion.id}')">Ver las ${pend.length} tareas</button></div>` : '') : '<div style="opacity:.6;font-size:.85rem">Todo al día. No tiene tareas pendientes.</div>');
+  }
+
+  cont.innerHTML = `<div class="hoy-wrap">
+    <div class="hoy-top"><div><div class="hoy-eyebrow">${E(tarFechaLarga(hoy))}</div><div class="hoy-saludo">${saludo}, <span>${E(nombre)}</span></div><div class="hoy-resumen">${resumen}</div></div>
+      <button class="btn-secundario" onclick="hoyToggle()">${hoyCerrado ? 'Mostrar ▾' : 'Ocultar ▴'}</button></div>
+    ${hoyCerrado ? '' : `<div class="hoy-cifras">${cifras}</div><div class="hoy-sec" id="hoy-lista">Agenda de hoy</div>${evHtml}${tarHtml}`}</div>`;
+}
+async function hoyDelegar() { if (!tareas.length) await tarCargar(); tarColab = ''; abrirModalTarea(); }
 
 /* ════════════════════════════════════════════
    PERMISOS POR MÓDULO (palomitas por colaborador)
