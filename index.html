@@ -897,6 +897,28 @@
 .cl-prog{height:8px;background:rgba(255,255,255,.1);border-radius:6px;overflow:hidden;margin:8px 0 2px}.cl-prog i{display:block;height:100%;background:#3ddc84}
 @media(max-width:560px){.hoy-cifras{grid-template-columns:repeat(2,1fr)}.hoy-eq-n{width:84px}}
 
+
+/* Centro de pendientes (Inicio del administrador) */
+.pend-card{background:linear-gradient(160deg,rgba(214,186,75,.10),rgba(255,255,255,.02));border:1px solid rgba(214,186,75,.3);border-radius:16px;padding:16px 18px 12px;margin-bottom:22px}
+.pend-top{display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:10px}
+.pend-tit{font-size:.72rem;letter-spacing:.17em;text-transform:uppercase;color:var(--dorado);display:flex;align-items:center;gap:8px}
+.pend-n{background:var(--dorado);color:#1a1405;border-radius:20px;font-weight:800;font-size:.72rem;padding:1px 9px;letter-spacing:0}
+.pend-n.rojo{background:#ff5a5a;color:#fff}
+.pend-ver{background:transparent;border:1px solid rgba(255,255,255,.2);color:inherit;border-radius:8px;font-size:.72rem;padding:5px 10px;cursor:pointer}
+.pend-box{height:172px;overflow:hidden;position:relative;border-radius:10px;-webkit-mask-image:linear-gradient(transparent 0,#000 9%,#000 91%,transparent 100%);mask-image:linear-gradient(transparent 0,#000 9%,#000 91%,transparent 100%)}
+.pend-box.abierto{height:auto;max-height:70vh;overflow-y:auto;-webkit-mask-image:none;mask-image:none}
+.pend-track{display:block}
+.pend-box.corre .pend-track{animation:pendSube var(--dur,30s) linear infinite}
+.pend-box.corre:hover .pend-track,.pend-box.corre:active .pend-track{animation-play-state:paused}
+@keyframes pendSube{from{transform:translateY(0)}to{transform:translateY(-50%)}}
+@media (prefers-reduced-motion:reduce){.pend-box.corre .pend-track{animation:none}.pend-box{overflow-y:auto}}
+.pend-it{display:flex;gap:10px;align-items:center;padding:9px 10px;margin-bottom:6px;border-radius:10px;background:rgba(0,0,0,.28);border:1px solid rgba(255,255,255,.07);border-left:4px solid var(--pc,#ffc83d);cursor:pointer}
+.pend-it:hover{border-color:var(--dorado)}
+.pend-ic{font-size:1.05rem;width:26px;text-align:center}
+.pend-tx{flex:1;min-width:0}.pend-t1{font-size:.85rem;font-weight:600;line-height:1.25}.pend-t2{font-size:.72rem;opacity:.7;margin-top:1px}
+.pend-go{opacity:.55;font-size:1.2rem}
+.pend-vacio{display:flex;align-items:center;justify-content:center;height:100%;font-size:.88rem;opacity:.8}
+
 </style>
 <script defer src="https://cdnjs.cloudflare.com/ajax/libs/html2pdf.js/0.10.1/html2pdf.bundle.min.js"></script>
 </head>
@@ -977,6 +999,8 @@
       <div class="home-header-titulo">Bienvenido de nuevo, <span id="home-nombre-usuario">—</span></div>
       <div class="home-header-sub">Así está hoy la operación de Car Help</div>
     </div>
+
+    <div id="pend-admin" style="display:none"></div>
 
     <div class="accion-directa-grid">
       <div class="accion-directa-card" id="mi-card-act" style="display:none" onclick="miAbrirPanel()">
@@ -2077,7 +2101,7 @@
       <strong id="ct-mes-label" style="min-width:170px;text-align:center;font-size:1rem"></strong>
       <button class="btn-secundario" onclick="ctCambiarMesCards(1)">▶</button>
       <span style="font-size:0.72rem;color:var(--blanco-suave)">Las tarjetas cuentan las rentas de este mes (por la fecha de la renta)</span>
-      <span id="ver-app" style="font-size:0.62rem;color:var(--blanco-suave);margin-left:auto">Versión contable 23/12 23:00</span>
+      <span id="ver-app" style="font-size:0.62rem;color:var(--blanco-suave);margin-left:auto">Versión contable 25/12 17:00</span>
     </div>
     <div class="stats-grid">
       <div class="stat-card" style="border-color:rgba(76,175,130,0.3)">
@@ -3775,6 +3799,7 @@ function cambiarVistaPorId(id) {
    RENDER GENERAL
    ════════════════════════════════════════════ */
 function renderTodo() {
+  try { pendRender(); } catch (e) {}
   renderStats();
   renderEnCurso();
   renderProximas();
@@ -4091,6 +4116,7 @@ async function actualizarNotificaciones() {
   let todasLiq = [];
   try { todasLiq = await sbSelect('liquidaciones', '&order=periodo_inicio.desc'); } catch(e) {}
 
+  const pendLiq = [];
   const propietarios = vehiculos.filter(v => v.procedencia === 'propietario');
   for (const v of propietarios) {
     const ciclo = calcularCicloVehiculo(v.fechaIngreso, liqModoPeriodo, 0);
@@ -4103,7 +4129,8 @@ async function actualizarNotificaciones() {
     if (ingresos <= 0) continue;
     const yaLiquidado = todasLiq.find(l => l.vehiculo_id === v.id && l.periodo_inicio === ciclo.inicio && l.periodo_fin === ciclo.fin);
     if (!yaLiquidado) {
-      items.push({ texto: `Falta liquidar ${v.nombre} (${fmtFecha(ciclo.inicio)} → ${fmtFecha(ciclo.fin)})`, accion: () => cambiarVistaPorId('contabilidad') });
+      items.push({ texto: `Falta liquidar ${v.nombre} (${fmtFecha(ciclo.inicio)} → ${fmtFecha(ciclo.fin)})`, accion: () => irALiquidacion(v.id) });
+      pendLiq.push({ prio: 1, ic: '💰', t1: `Liquidar a ${v.propietarioNombre || 'propietario'}`, t2: `${v.nombre}${v.placa ? ' · ' + v.placa : ''} · período ${fmtFecha(ciclo.inicio)} → ${fmtFecha(ciclo.fin)} · ${formatCOP(ingresos)} de ingresos`, accion: () => irALiquidacion(v.id) });
     }
   }
 
@@ -4112,9 +4139,11 @@ async function actualizarNotificaciones() {
     // Los aliados se liquidan por rentas reales ya finalizadas, no por ciclos de calendario
     const pend = await obtenerPendientesAliado(v.id);
     if (pend.detalle.length > 0) {
-      items.push({ texto: `Falta liquidar ${v.nombre} — ${pend.detalle.length} renta(s) sin liquidar`, accion: () => cambiarVistaPorId('contabilidad') });
+      items.push({ texto: `Falta liquidar ${v.nombre} — ${pend.detalle.length} renta(s) sin liquidar`, accion: () => irALiquidacion(pend.detalle[0].id) });
+      pend.detalle.forEach(p => pendLiq.push({ prio: 1, ic: '💰', t1: `Liquidar a ${v.aliadoNombre || 'aliado'}`, t2: `${v.nombre}${v.placa ? ' · ' + v.placa : ''} · ${p.nombre || ''} · ${p.dias} día(s) · ${formatCOP(p.dias * (v.aliadoTarifaDia || 0))}`, accion: () => irALiquidacion(p.id) }));
     }
   }
+  pendLiqItems = pendLiq;
 
   notificacionesActuales = items;
   const badge = document.getElementById('badge-notificaciones');
@@ -4127,6 +4156,7 @@ async function actualizarNotificaciones() {
     }
   }
   renderListaNotificaciones();
+  try { pendRender(); } catch (e) { console.warn('Pendientes:', e.message); }
 }
 
 // Devuelve fecha en formato YYYY-MM-DD a partir de un objeto Date, sin componente de hora
@@ -6026,6 +6056,7 @@ async function cargarEstadosFirma(forzar) {
     firmaEstados = {};
     filas.forEach(f => { firmaEstados[f.orden_id] = f.estado; });
     ids.forEach(id => { const b = document.getElementById('firma-btn-' + id); if (b) b.innerHTML = htmlBotonContrato(firmaEstados[id]); });
+    try { pendRender(); } catch (e) {}
   } catch (e) { console.warn('No se pudo cargar el estado de los contratos:', e.message); }
 }
 
@@ -7801,6 +7832,75 @@ function hoyRender() {
 }
 async function hoyDelegar() { if (!tareas.length) await tarCargar(); tarColab = ''; abrirModalTarea(); }
 
+
+/* ════════════════════════════════════════════
+   CENTRO DE PENDIENTES (Inicio del administrador)
+   ════════════════════════════════════════════ */
+let pendLiqItems = [];
+let pendAbierto = false;
+async function irALiquidacion(id) {
+  cambiarVistaPorId('contabilidad');
+  for (let i = 0; i < 80 && !(liqDatosPeriodo && liqDatosPeriodo[id]); i++) await new Promise(r => setTimeout(r, 250));
+  if (liqDatosPeriodo && liqDatosPeriodo[id]) abrirDetalleLiquidacion(id);
+  else mostrarToast('Abra la liquidación desde la lista de Contabilidad', '#BA7517');
+}
+function pendReunir() {
+  const hoy = tarHoy(), E = escCorreo, items = [];
+  // Rentas vencidas o por vencer
+  reservas.filter(r => r.estado === 'entregado').forEach(r => {
+    const h = horasHastaVencer(r); if (h == null) return;
+    const base = { t2: `${r.vehiculo} ${r.placa || ''} · ${r.num_reserva}`, accion: () => abrirResumenRenta(r.id) };
+    if (h < 0) items.push(Object.assign({ prio: 1, ic: '⏰', t1: `Devolución atrasada: ${r.nombre}` }, base, { t2: base.t2 + ` · hace ${Math.abs(Math.round(h))} h` }));
+    else if (h <= 24) items.push(Object.assign({ prio: 2, ic: '↩', t1: `Devuelve pronto: ${r.nombre}` }, base, { t2: base.t2 + ` · en ${Math.max(1, Math.round(h))} h` }));
+  });
+  // Entregas de hoy
+  reservas.filter(r => r.fecha_inicio === hoy && !['entregado', 'finalizada', 'cancelada'].includes(r.estado)).forEach(r =>
+    items.push({ prio: 2, ic: '🚗', t1: `Entregar hoy a las ${r.hora_inicio || '--:--'}: ${r.nombre}`, t2: `${r.vehiculo} ${r.placa || ''} · ${r.num_reserva}`, accion: () => abrirResumenRenta(r.id) }));
+  // Contratos sin firmar
+  reservas.filter(r => r.id && ['confirmada', 'entregado'].includes(r.estado)).forEach(r => {
+    const e = firmaEstados[r.id];
+    if (['pendiente', 'verificado', 'vencido'].includes(e))
+      items.push({ prio: e === 'vencido' ? 1 : 2, ic: '✍️', t1: `Contrato sin firmar: ${r.nombre}`, t2: `${(FIRMA_SEMAFORO[e] || {}).txt || ''} · ${r.vehiculo} · ${r.num_reserva}`, accion: () => abrirModalFirma(r.num_reserva) });
+  });
+  // Saldos por cobrar de rentas ya terminadas o en curso que vencen hoy o antes
+  reservas.filter(r => ['entregado', 'finalizada'].includes(r.estado) && (Number(r.saldoPendiente) || 0) > 0 && r.fecha_fin && r.fecha_fin <= hoy && r.fecha_fin >= tarSumar(hoy, -30))
+    .forEach(r => items.push({ prio: 2, ic: '💵', t1: `Cobrar saldo ${formatCOP(r.saldoPendiente)}: ${r.nombre}`, t2: `${r.vehiculo} · ${r.num_reserva}`, accion: () => abrirResumenRenta(r.id) }));
+  // Equipo: tareas atrasadas y checklists con novedades
+  usuarios.filter(u => u.id && u.rol !== 'administrador').forEach(u => {
+    const venc = tareas.filter(t => t.asignado_a === u.id && t.estado !== 'hecha' && t.fecha < hoy);
+    if (venc.length) items.push({ prio: 2, ic: '📋', t1: `${u.nombre.split(' ')[0]} tiene ${venc.length} tarea${venc.length === 1 ? '' : 's'} atrasada${venc.length === 1 ? '' : 's'}`, t2: venc[0].titulo + (venc.length > 1 ? ' y más' : ''), accion: () => hoyVerTareas(u.id) });
+  });
+  tareas.filter(t => t.estado === 'hecha' && t.checklist && t.checklist.some(i => i.nov) && (t.completada_en || '').slice(0, 10) >= tarSumar(hoy, -2)).forEach(t => {
+    const v = vehiculos.find(x => x.id === t.vehiculo_id), n = t.checklist.filter(i => i.nov).length;
+    items.push({ prio: 2, ic: '⚠️', t1: `${n} novedad${n === 1 ? '' : 'es'} en ${t.titulo.toLowerCase()}`, t2: `${v ? v.nombre + ' · ' + (v.placa || '') : ''} · por ${tarNombreColab(t.completada_por)}`, accion: () => tarAbrirChecklist(t.id) });
+  });
+  return pendLiqItems.concat(items).sort((a, b) => a.prio - b.prio);
+}
+let pendAcciones = [];
+function pendClick(i) { const a = pendAcciones[i]; if (a) a(); }
+function pendToggle() { pendAbierto = !pendAbierto; pendRender(); }
+function pendRender() {
+  const cont = document.getElementById('pend-admin');
+  if (!cont) return;
+  if (!sesion || sesion.rol !== 'administrador') { cont.style.display = 'none'; return; }
+  cont.style.display = '';
+  const items = pendReunir();
+  pendAcciones = items.map(i => i.accion);
+  const E = escCorreo, col = { 1: '#ff6b6b', 2: '#ffc83d' };
+  const fila = (it, i) => `<div class="pend-it" style="--pc:${col[it.prio] || '#ffc83d'}" onclick="pendClick(${i})"><div class="pend-ic">${it.ic}</div><div class="pend-tx"><div class="pend-t1">${E(it.t1)}</div><div class="pend-t2">${E(it.t2 || '')}</div></div><div class="pend-go">›</div></div>`;
+  const corre = items.length > 3 && !pendAbierto;
+  const lista = items.map(fila).join('');
+  const urg = items.filter(i => i.prio === 1).length;
+  const track = items.length
+    ? `<div class="pend-track">${lista}</div>` + (corre ? `<div class="pend-track" aria-hidden="true">${items.map(fila).join('')}</div>` : '')
+    : '<div class="pend-vacio">✓ Todo al día. No hay pendientes importantes.</div>';
+  cont.innerHTML = `<div class="pend-card">
+    <div class="pend-top"><div class="pend-tit">Pendientes importantes <span class="pend-n ${urg ? 'rojo' : ''}">${items.length}</span></div>
+      ${items.length > 3 ? `<button class="pend-ver" onclick="pendToggle()">${pendAbierto ? 'Cerrar lista ▴' : 'Ver lista completa ▾'}</button>` : ''}</div>
+    <div class="pend-box ${corre ? 'corre' : ''} ${pendAbierto ? 'abierto' : ''}" style="--dur:${Math.max(18, items.length * 4.5)}s">${track}</div></div>`;
+}
+async function pendIniciar() { if (!sesion || sesion.rol !== 'administrador') return pendRender(); try { await tarCargar(); } catch (e) {} pendRender(); }
+
 /* ════════════════════════════════════════════
    PERMISOS POR MÓDULO (palomitas por colaborador)
    ════════════════════════════════════════════ */
@@ -7847,7 +7947,7 @@ function aplicarPermisosNav() {
     for (const k in mapa) if (oc.includes(k)) { el.style.display = tienePermiso(mapa[k]) ? '' : 'none'; }
   });
   // Si está parado en un módulo que ya no puede ver, se pasa al primero permitido
-  miDiaIniciar();
+  miDiaIniciar(); pendIniciar();
   const act = document.querySelector('.vista.activa');
   const idAct = act ? act.id.replace('vista-', '') : '';
   if (idAct && idAct !== 'usuarios' && MODULOS_APP.some(m => m.id === idAct) && !tienePermiso(idAct)) {
