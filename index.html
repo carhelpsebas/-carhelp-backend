@@ -919,6 +919,15 @@
 .pend-go{opacity:.55;font-size:1.2rem}
 .pend-vacio{display:flex;align-items:center;justify-content:center;height:100%;font-size:.88rem;opacity:.8}
 
+
+/* ── Visibilidad de botones sobre fondo oscuro ── */
+button{color:var(--blanco)}
+.modal-close,.modal-cerrar,.pend-cerrar{width:34px;height:34px;min-width:34px;border-radius:50%;border:1.5px solid var(--dorado);background:rgba(201,168,76,.12);color:var(--dorado-suave);font-size:1rem;line-height:1;cursor:pointer;display:inline-flex;align-items:center;justify-content:center;padding:0;flex-shrink:0}
+.modal-close:hover,.modal-cerrar:hover,.pend-cerrar:hover{background:var(--dorado);color:#1a1405}
+.btn-icono{border-color:var(--dorado);color:var(--dorado-suave)}
+input[type="date"],input[type="time"],input[type="datetime-local"],input[type="month"]{color-scheme:dark}
+input[type="date"]::-webkit-calendar-picker-indicator,input[type="time"]::-webkit-calendar-picker-indicator,input[type="datetime-local"]::-webkit-calendar-picker-indicator,input[type="month"]::-webkit-calendar-picker-indicator{cursor:pointer;opacity:1;filter:invert(74%) sepia(45%) saturate(560%) hue-rotate(2deg) brightness(95%)}
+select{color-scheme:dark}
 </style>
 <script defer src="https://cdnjs.cloudflare.com/ajax/libs/html2pdf.js/0.10.1/html2pdf.bundle.min.js"></script>
 </head>
@@ -971,7 +980,7 @@
   </header>
 
   <div id="panel-notificaciones" style="display:none;position:fixed;top:74px;right:24px;width:340px;max-height:70vh;overflow-y:auto;background:var(--carbon);border:1px solid var(--borde);border-radius:12px;box-shadow:0 8px 24px rgba(0,0,0,0.5);z-index:500;padding:14px">
-    <div style="font-family:'Syne',sans-serif;font-weight:700;color:var(--dorado);margin-bottom:10px;font-size:0.85rem">Notificaciones</div>
+    <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px"><div style="font-family:'Syne',sans-serif;font-weight:700;color:var(--dorado);font-size:0.85rem">Notificaciones</div><button type="button" class="pend-cerrar" onclick="toggleNotificaciones()" aria-label="Cerrar notificaciones">✕</button></div>
     <div id="lista-notificaciones"></div>
   </div>
 
@@ -2101,7 +2110,7 @@
       <strong id="ct-mes-label" style="min-width:170px;text-align:center;font-size:1rem"></strong>
       <button class="btn-secundario" onclick="ctCambiarMesCards(1)">▶</button>
       <span style="font-size:0.72rem;color:var(--blanco-suave)">Las tarjetas cuentan las rentas de este mes (por la fecha de la renta)</span>
-      <span id="ver-app" style="font-size:0.62rem;color:var(--blanco-suave);margin-left:auto">Versión contable 25/12 17:00</span>
+      <span id="ver-app" style="font-size:0.62rem;color:var(--blanco-suave);margin-left:auto">Versión contable 28/12 13:00</span>
     </div>
     <div class="stats-grid">
       <div class="stat-card" style="border-color:rgba(76,175,130,0.3)">
@@ -4072,6 +4081,17 @@ function renderStats() {
    ════════════════════════════════════════════ */
 let notificacionesActuales = [];
 
+document.addEventListener('click', function (e) {
+  const p = document.getElementById('panel-notificaciones');
+  if (!p || p.style.display !== 'block') return;
+  if (p.contains(e.target) || e.target.closest('#btn-notificaciones')) return;
+  p.style.display = 'none';
+});
+document.addEventListener('keydown', function (e) {
+  if (e.key !== 'Escape') return;
+  const p = document.getElementById('panel-notificaciones'); if (p) p.style.display = 'none';
+  document.querySelectorAll('.modal-overlay.visible').forEach(m => m.classList.remove('visible'));
+});
 function toggleNotificaciones() {
   const p = document.getElementById('panel-notificaciones');
   const abrir = p.style.display !== 'block';
