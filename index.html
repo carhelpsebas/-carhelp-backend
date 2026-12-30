@@ -928,6 +928,19 @@ button{color:var(--blanco)}
 input[type="date"],input[type="time"],input[type="datetime-local"],input[type="month"]{color-scheme:dark}
 input[type="date"]::-webkit-calendar-picker-indicator,input[type="time"]::-webkit-calendar-picker-indicator,input[type="datetime-local"]::-webkit-calendar-picker-indicator,input[type="month"]::-webkit-calendar-picker-indicator{cursor:pointer;opacity:1;filter:invert(74%) sepia(45%) saturate(560%) hue-rotate(2deg) brightness(95%)}
 select{color-scheme:dark}
+
+/* Botón verde para agregar gasto/cuadre en liquidaciones */
+.btn-verde-gasto{width:100%;margin:6px 0 14px;padding:13px 20px;border-radius:999px;border:1.5px solid #8fe3b8;cursor:pointer;font-family:'Syne',sans-serif;font-weight:700;font-size:.88rem;letter-spacing:.02em;color:#04210f;text-shadow:0 1px 0 rgba(255,255,255,.35);
+ background:linear-gradient(180deg,rgba(255,255,255,.35) 0%,rgba(255,255,255,0) 48%),linear-gradient(180deg,#5fd69b 0%,#2fae72 55%,#238a5a 100%);box-shadow:0 4px 12px rgba(0,0,0,.5),inset 0 1px 0 rgba(255,255,255,.55);transition:filter .2s,transform .1s,opacity .2s}
+.btn-verde-gasto:active{transform:scale(.98)}
+.btn-verde-gasto.off{opacity:.45;filter:grayscale(.5)}
+.btn-verde-gasto.listo{animation:pulsoVerde 1.6s ease-in-out infinite}
+.btn-verde-gasto.subiendo{opacity:.8;pointer-events:none}
+@keyframes pulsoVerde{0%,100%{box-shadow:0 4px 12px rgba(0,0,0,.5),0 0 0 0 rgba(76,175,130,.65)}50%{box-shadow:0 4px 12px rgba(0,0,0,.5),0 0 0 9px rgba(76,175,130,0)}}
+.dl-aviso{font-size:.78rem;border-radius:10px;padding:9px 12px;margin:2px 0 8px;background:rgba(76,175,130,.12);border:1px solid rgba(76,175,130,.55);color:#8fe3b8}
+.dl-aviso.pend{background:rgba(255,200,61,.1);border-color:rgba(255,200,61,.6);color:#ffd45e}
+.dl-nuevo{animation:dlFlash 1.6s ease-out}
+@keyframes dlFlash{0%{background:rgba(76,175,130,.55)}100%{background:transparent}}
 </style>
 <script defer src="https://cdnjs.cloudflare.com/ajax/libs/html2pdf.js/0.10.1/html2pdf.bundle.min.js"></script>
 </head>
@@ -2110,7 +2123,7 @@ select{color-scheme:dark}
       <strong id="ct-mes-label" style="min-width:170px;text-align:center;font-size:1rem"></strong>
       <button class="btn-secundario" onclick="ctCambiarMesCards(1)">▶</button>
       <span style="font-size:0.72rem;color:var(--blanco-suave)">Las tarjetas cuentan las rentas de este mes (por la fecha de la renta)</span>
-      <span id="ver-app" style="font-size:0.62rem;color:var(--blanco-suave);margin-left:auto">Versión contable 28/12 13:00</span>
+      <span id="ver-app" style="font-size:0.62rem;color:var(--blanco-suave);margin-left:auto">Versión contable 30/12 10:00</span>
     </div>
     <div class="stats-grid">
       <div class="stat-card" style="border-color:rgba(76,175,130,0.3)">
@@ -2966,19 +2979,19 @@ select{color-scheme:dark}
       <div id="dl-ajustes-lista" style="margin-bottom:10px"></div>
       <div class="campo">
         <label>Descripción</label>
-        <input type="text" id="dl_ajuste_desc" placeholder="Ej. Cambio de aceite, cuadre de caja...">
+        <input type="text" id="dl_ajuste_desc" placeholder="Ej. Cambio de aceite, cuadre de caja..." oninput="dlAjusteActualizarBtn()">
       </div>
       <div class="fila-2">
         <div class="campo">
           <label>Tipo de cuadre</label>
-          <select id="dl_ajuste_tipo">
+          <select id="dl_ajuste_tipo" onchange="dlAjusteActualizarBtn()">
             <option value="descontar">Descontar (gasto)</option>
             <option value="sumar">Sumar (a favor)</option>
           </select>
         </div>
         <div class="campo">
           <label>Valor (COP)</label>
-          <input type="number" id="dl_ajuste_valor" placeholder="Ej. 50000" min="0">
+          <input type="number" id="dl_ajuste_valor" placeholder="Ej. 50000" min="0" oninput="dlAjusteActualizarBtn()">
         </div>
       </div>
       <div class="campo">
@@ -2987,7 +3000,8 @@ select{color-scheme:dark}
         <img id="dl_ajuste_factura_preview" style="display:none;max-width:100%;max-height:140px;border-radius:8px;margin-top:8px;border:1px solid var(--borde)">
         <button type="button" class="btn-peligro" id="dl_ajuste_quitar_foto" style="display:none;margin-top:8px;font-size:0.74rem;padding:6px 14px" onclick="dlQuitarFacturaAjuste()">Quitar foto</button>
       </div>
-      <button type="button" class="btn-agregar-cuadre" onclick="agregarAjusteLiquidacion()">+ Agregar cuadre / gasto</button>
+      <div id="dl_ajuste_aviso" class="dl-aviso" style="display:none"></div>
+      <button type="button" class="btn-verde-gasto off" id="dl_ajuste_btn" onclick="agregarAjusteLiquidacion()">+ Agregar gasto</button>
 
       <hr class="divider">
       <div class="campo">
@@ -9362,6 +9376,7 @@ function dlPreviewFacturaAjuste(event) {
   if (!file) { dlAjusteFacturaArchivo = null; dlQuitarFacturaAjuste(); return; }
   dlAjusteFacturaArchivo = file;
   document.getElementById('dl_ajuste_quitar_foto').style.display = 'inline-flex';
+  dlAjusteActualizarBtn();
   const reader = new FileReader();
   reader.onload = (e) => {
     const img = document.getElementById('dl_ajuste_factura_preview');
@@ -9392,6 +9407,7 @@ function dlQuitarFacturaAjuste() {
   const f = document.getElementById('dl_ajuste_factura_file'); if (f) f.value = '';
   const pv = document.getElementById('dl_ajuste_factura_preview'); if (pv) { pv.style.display = 'none'; pv.removeAttribute('src'); }
   const b = document.getElementById('dl_ajuste_quitar_foto'); if (b) b.style.display = 'none';
+  try { dlAjusteActualizarBtn(); } catch (e) {}
 }
 function dlQuitarComprobante() {
   dlComprobanteArchivo = null;
@@ -9652,6 +9668,7 @@ async function abrirDetalleLiquidacion(vehiculoId) {
 
   dlQuitarComprobante();
   dlQuitarFacturaAjuste();
+  dlAjusteActualizarBtn();
   document.getElementById('dl_comprobante_valor').value = '';
   document.getElementById('dl_comprobante_fecha').value = soloFecha(new Date());
   liqComprobantesTrabajo = registro?.comprobantes_pago ? JSON.parse(JSON.stringify(registro.comprobantes_pago)) : [];
@@ -9686,7 +9703,30 @@ function renderAjustesLiquidacion() {
   `).join('');
 }
 
+
+let dlAjusteSubiendo = false;
+function dlAjustePendiente() {
+  const d = (document.getElementById('dl_ajuste_desc') || {}).value || '';
+  const v = (document.getElementById('dl_ajuste_valor') || {}).value || '';
+  return !!(d.trim() || v || dlAjusteFacturaArchivo);
+}
+function dlAjusteActualizarBtn() {
+  const btn = document.getElementById('dl_ajuste_btn'), av = document.getElementById('dl_ajuste_aviso');
+  if (!btn || !av) return;
+  const desc = document.getElementById('dl_ajuste_desc').value.trim();
+  const val = Math.abs(parseFloat(document.getElementById('dl_ajuste_valor').value)) || 0;
+  const resta = document.getElementById('dl_ajuste_tipo').value === 'descontar';
+  const listo = !!(desc && val);
+  btn.classList.toggle('off', !listo);
+  btn.classList.toggle('listo', listo && !dlAjusteSubiendo);
+  btn.textContent = listo ? `✓ Agregar ${resta ? 'gasto' : 'cuadre a favor'} · ${resta ? '−' : '+'} ${formatCOP(val)}${dlAjusteFacturaArchivo ? ' con foto' : ''}` : '+ Agregar gasto';
+  if (listo) { av.className = 'dl-aviso pend'; av.textContent = 'Falta un paso: toca el botón verde para agregarlo a la liquidación.'; av.style.display = 'block'; }
+  else if (dlAjusteFacturaArchivo) { av.className = 'dl-aviso'; av.textContent = '📷 Foto lista. Escribe la descripción y el valor, y luego toca el botón verde para agregar el gasto.'; av.style.display = 'block'; }
+  else { av.style.display = 'none'; }
+}
+
 async function agregarAjusteLiquidacion() {
+  if (dlAjusteSubiendo) return;
   const desc = document.getElementById('dl_ajuste_desc').value.trim();
   const valorAbs = Math.abs(parseFloat(document.getElementById('dl_ajuste_valor').value));
   const tipo = document.getElementById('dl_ajuste_tipo').value; // 'descontar' o 'sumar'
@@ -9695,6 +9735,9 @@ async function agregarAjusteLiquidacion() {
 
   let facturaUrl = null;
   if (dlAjusteFacturaArchivo) {
+    dlAjusteSubiendo = true;
+    const _b = document.getElementById('dl_ajuste_btn');
+    if (_b) { _b.classList.remove('listo'); _b.classList.add('subiendo'); _b.textContent = 'Subiendo la foto…'; }
     try {
       const ext = dlAjusteFacturaArchivo.name.split('.').pop() || 'jpg';
       const path = `ajustes/${liqVehiculoModalActual}-${Date.now()}.${ext}`;
@@ -9712,6 +9755,9 @@ async function agregarAjusteLiquidacion() {
     } catch(e) {
       console.warn('Error subiendo la factura del ajuste:', e.message);
     }
+    dlAjusteSubiendo = false;
+    const _b2 = document.getElementById('dl_ajuste_btn'); if (_b2) _b2.classList.remove('subiendo');
+    if (!facturaUrl) { dlAjusteActualizarBtn(); mostrarToast('No se pudo subir la foto. Inténtalo de nuevo o quítala.', '#E05252'); return; }
   }
 
   liqAjustesTrabajo.push({ descripcion: desc, valor, fecha: new Date().toISOString().split('T')[0], factura_url: facturaUrl });
@@ -9720,6 +9766,10 @@ async function agregarAjusteLiquidacion() {
   document.getElementById('dl_ajuste_tipo').value = 'descontar';
   dlQuitarFacturaAjuste();
   renderAjustesLiquidacion();
+  dlAjusteActualizarBtn();
+  mostrarToast(valor < 0 ? 'Gasto agregado ✓' : 'Cuadre agregado ✓', '#4CAF82');
+  const _filas = document.querySelectorAll('#dl-ajustes-lista > div');
+  if (_filas.length) _filas[_filas.length - 1].classList.add('dl-nuevo');
 
   // Recalcular el monto final sugerido sumando los ajustes al valor actual del campo
   const actual = parseFloat(document.getElementById('dl_monto_final').value) || 0;
@@ -9790,6 +9840,7 @@ let _liqSinCorreo = false;
 async function guardarLiquidacionSinCorreo() { _liqSinCorreo = true; try { await guardarDetalleLiquidacion(); } finally { _liqSinCorreo = false; } }
 async function guardarDetalleLiquidacion() {
   if (_guardandoLiquidacion) return;
+  if (dlAjustePendiente() && !confirm('Tienes un gasto sin agregar (descripción, valor o foto). Si sigues, NO se incluirá en la liquidación.\n\nAceptar = guardar sin ese gasto\nCancelar = volver y tocar el botón verde "Agregar gasto"')) return;
   _guardandoLiquidacion = true;
   const btn = document.getElementById('dl-btn-guardar');
   const textoOriginal = btn ? btn.textContent : '';
