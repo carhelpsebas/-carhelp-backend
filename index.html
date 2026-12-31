@@ -941,6 +941,12 @@ select{color-scheme:dark}
 .dl-aviso.pend{background:rgba(255,200,61,.1);border-color:rgba(255,200,61,.6);color:#ffd45e}
 .dl-nuevo{animation:dlFlash 1.6s ease-out}
 @keyframes dlFlash{0%{background:rgba(76,175,130,.55)}100%{background:transparent}}
+
+.dl-com{border:1px solid rgba(214,186,75,.35);border-radius:12px;padding:12px;margin:4px 0 14px;background:rgba(214,186,75,.05)}
+.dl-com-cab{display:flex;justify-content:space-between;align-items:center;gap:8px;cursor:pointer}
+.dl-com-cab b{font-size:.82rem;color:var(--dorado)}.dl-com-cab small{font-size:.72rem;opacity:.7;display:block}
+.dl-com-item{display:flex;justify-content:space-between;align-items:center;gap:8px;background:var(--gris-oscuro);border:1px solid var(--borde);border-radius:8px;padding:8px 10px;margin:8px 0 0;font-size:.78rem}
+.dl-com-item .sub{font-size:.7rem;opacity:.7;margin-top:2px}
 </style>
 <script defer src="https://cdnjs.cloudflare.com/ajax/libs/html2pdf.js/0.10.1/html2pdf.bundle.min.js"></script>
 </head>
@@ -2123,7 +2129,7 @@ select{color-scheme:dark}
       <strong id="ct-mes-label" style="min-width:170px;text-align:center;font-size:1rem"></strong>
       <button class="btn-secundario" onclick="ctCambiarMesCards(1)">▶</button>
       <span style="font-size:0.72rem;color:var(--blanco-suave)">Las tarjetas cuentan las rentas de este mes (por la fecha de la renta)</span>
-      <span id="ver-app" style="font-size:0.62rem;color:var(--blanco-suave);margin-left:auto">Versión contable 30/12 10:00</span>
+      <span id="ver-app" style="font-size:0.62rem;color:var(--blanco-suave);margin-left:auto">Versión contable 31/12 17:00</span>
     </div>
     <div class="stats-grid">
       <div class="stat-card" style="border-color:rgba(76,175,130,0.3)">
@@ -3002,6 +3008,27 @@ select{color-scheme:dark}
       </div>
       <div id="dl_ajuste_aviso" class="dl-aviso" style="display:none"></div>
       <button type="button" class="btn-verde-gasto off" id="dl_ajuste_btn" onclick="agregarAjusteLiquidacion()">+ Agregar gasto</button>
+
+
+      <div class="dl-com" id="dl-com">
+        <div class="dl-com-cab" onclick="dlComToggle()"><div><b>Pago de comisión a un tercero (opcional)</b><small>Para quien nos conectó con el cliente. Se registra como egreso de Car Help.</small></div><span id="dl-com-flecha" style="color:var(--dorado)">▾</span></div>
+        <div id="dl-com-lista"></div>
+        <div id="dl-com-form" style="display:none;margin-top:12px">
+          <div class="campo"><label>Nombre completo de quien recibe *</label><input type="text" id="dlc_nombre" list="dlc_lista" autocomplete="off" placeholder="Ej. Carlos Gómez" oninput="dlComAutocompletar()"><datalist id="dlc_lista"></datalist></div>
+          <div class="fila-2">
+            <div class="campo"><label>Tipo de documento</label><select id="dlc_tipo_doc"><option>CC</option><option>CE</option><option>NIT</option><option>Pasaporte</option></select></div>
+            <div class="campo"><label>Número de documento *</label><input type="text" id="dlc_doc" inputmode="numeric" placeholder="Ej. 1088123456" oninput="dlComAutocompletar()"></div>
+          </div>
+          <div class="campo"><label>Celular / WhatsApp *</label><input type="tel" id="dlc_cel" placeholder="Ej. 3105551234"></div>
+          <div class="fila-2">
+            <div class="campo"><label>Medio de pago</label><select id="dlc_medio"><option>Transferencia</option><option>Nequi</option><option>Daviplata</option><option>Efectivo</option></select></div>
+            <div class="campo"><label>Banco / cuenta / llave</label><input type="text" id="dlc_datos" placeholder="Ej. Bancolombia ahorros 123-456"></div>
+          </div>
+          <div class="campo"><label>Renta relacionada (opcional)</label><select id="dlc_orden"></select></div>
+          <div class="campo"><label>Valor de la comisión (COP) *</label><input type="number" id="dlc_valor" min="0" placeholder="Ej. 150000" oninput="dlComActualizarBtn()"></div>
+          <button type="button" class="btn-verde-gasto off" id="dlc_btn" onclick="dlComAgregar()">+ Agregar comisión</button>
+        </div>
+      </div>
 
       <hr class="divider">
       <div class="campo">
@@ -8908,7 +8935,7 @@ function renderTablaMovimientos() {
     return;
   }
 
-  const catLabel = { renta:'Renta', tour:'Tour VIP', seguridad:'Seguridad', mantenimiento:'Mantenimiento', liquidacion:'Liquidación', otro:'Otro' };
+  const catLabel = { renta:'Renta', tour:'Tour VIP', seguridad:'Seguridad', mantenimiento:'Mantenimiento', liquidacion:'Liquidación', comision:'Comisión', otro:'Otro' };
   const metLabel = { efectivo:'Efectivo', transferencia:'Transferencia', tarjeta:'Tarjeta' };
 
   tbody.innerHTML = movimientosContables.map(m => `
@@ -9684,6 +9711,7 @@ async function abrirDetalleLiquidacion(vehiculoId) {
 
   renderAjustesLiquidacion();
   abrirModal('modal-detalle-liquidacion');
+  dlComPrepararModal(ctx, registro);
 }
 
 function renderAjustesLiquidacion() {
@@ -9703,6 +9731,106 @@ function renderAjustesLiquidacion() {
   `).join('');
 }
 
+
+
+/* ════════ Comisiones a terceros dentro de la liquidación ════════ */
+let liqComNuevas = [], liqComGuardadas = [], liqComDirectorio = [];
+function dlComToggle(forzar) {
+  const f = document.getElementById('dl-com-form'); if (!f) return;
+  const abrir = forzar != null ? forzar : f.style.display === 'none';
+  f.style.display = abrir ? 'block' : 'none';
+  document.getElementById('dl-com-flecha').textContent = abrir ? '▴' : '▾';
+}
+function dlComLimpiarForm() {
+  ['dlc_nombre', 'dlc_doc', 'dlc_cel', 'dlc_datos', 'dlc_valor'].forEach(id => { const e = document.getElementById(id); if (e) e.value = ''; });
+  document.getElementById('dlc_tipo_doc').value = 'CC'; document.getElementById('dlc_medio').value = 'Transferencia';
+  document.getElementById('dlc_orden').value = '';
+  dlComActualizarBtn();
+}
+function dlComPendiente() {
+  return !!(['dlc_nombre', 'dlc_doc', 'dlc_cel', 'dlc_valor'].some(id => (((document.getElementById(id) || {}).value) || '').trim()));
+}
+function dlComActualizarBtn() {
+  const b = document.getElementById('dlc_btn'); if (!b) return;
+  const n = document.getElementById('dlc_nombre').value.trim(), d = document.getElementById('dlc_doc').value.trim(), c = document.getElementById('dlc_cel').value.trim();
+  const v = parseFloat(document.getElementById('dlc_valor').value) || 0;
+  const ok = !!(n && d && c && v > 0);
+  b.classList.toggle('off', !ok); b.classList.toggle('listo', ok);
+  b.textContent = ok ? `✓ Agregar comisión · ${formatCOP(v)} a ${n.split(' ')[0]}` : '+ Agregar comisión';
+}
+function dlComAutocompletar() {
+  const n = document.getElementById('dlc_nombre').value.trim().toLowerCase(), d = document.getElementById('dlc_doc').value.trim();
+  const hit = liqComDirectorio.find(x => (d && x.documento === d) || (n && x.nombre.toLowerCase() === n));
+  if (hit) {
+    const set = (id, v) => { const e = document.getElementById(id); if (e && !e.value && v) e.value = v; };
+    set('dlc_nombre', hit.nombre); set('dlc_doc', hit.documento); set('dlc_cel', hit.celular); set('dlc_datos', hit.datos_pago);
+    if (hit.tipo_doc) document.getElementById('dlc_tipo_doc').value = hit.tipo_doc;
+    if (hit.medio_pago) document.getElementById('dlc_medio').value = hit.medio_pago;
+  }
+  dlComActualizarBtn();
+}
+function dlComAgregar() {
+  const nombre = document.getElementById('dlc_nombre').value.trim(), doc = document.getElementById('dlc_doc').value.trim(), cel = document.getElementById('dlc_cel').value.trim();
+  const valor = parseFloat(document.getElementById('dlc_valor').value) || 0;
+  if (!nombre || !doc || !cel || !(valor > 0)) { mostrarToast('Completa nombre, documento, celular y valor de la comisión', '#E05252'); return; }
+  const oSel = document.getElementById('dlc_orden');
+  liqComNuevas.push({ nombre, tipo_doc: document.getElementById('dlc_tipo_doc').value, documento: doc, celular: cel,
+    medio_pago: document.getElementById('dlc_medio').value, datos_pago: document.getElementById('dlc_datos').value.trim(), valor,
+    orden_id: oSel.value || null, orden_txt: oSel.value ? oSel.options[oSel.selectedIndex].text : '' });
+  dlComLimpiarForm(); dlComRender();
+  mostrarToast('Comisión agregada ✓ (se registra al guardar la liquidación)', '#4CAF82');
+}
+function dlComQuitarNueva(i) { liqComNuevas.splice(i, 1); dlComRender(); }
+async function dlComEliminarGuardada(i) {
+  const c = liqComGuardadas[i]; if (!c) return;
+  if (!confirm(`¿Eliminar la comisión de ${formatCOP(c.valor)} a ${c.nombre}? También se borra su movimiento contable.`)) return;
+  try {
+    if (c.movimiento_id) await sbDelete('movimientos_contables', c.movimiento_id);
+    await sbDelete('comisiones', c.id);
+    liqComGuardadas.splice(i, 1); dlComRender(); mostrarToast('Comisión eliminada');
+  } catch (e) { mostrarToast('No se pudo eliminar: ' + e.message, '#E05252'); }
+}
+function dlComRender() {
+  const cont = document.getElementById('dl-com-lista'); if (!cont) return;
+  const E = escCorreo;
+  const fila = (c, i, nueva) => `<div class="dl-com-item"><div><div><strong>${E(c.nombre)}</strong> · ${E(c.tipo_doc || '')} ${E(c.documento || '')}</div>
+    <div class="sub">${E(c.celular || '')} · ${E(c.medio_pago || '')}${c.datos_pago ? ' ' + E(c.datos_pago) : ''}${c.orden_txt ? ' · ' + E(c.orden_txt) : ''}${nueva ? ' · <span style="color:#ffd45e">se registra al guardar</span>' : ' · <span style="color:#8fe3b8">registrada</span>'}</div></div>
+    <span style="display:flex;align-items:center;gap:8px"><strong style="color:var(--rojo-alerta)">− ${formatCOP(c.valor)}</strong><button class="btn-peligro" style="font-size:.68rem;padding:3px 8px" onclick="${nueva ? `dlComQuitarNueva(${i})` : `dlComEliminarGuardada(${i})`}">✕</button></span></div>`;
+  cont.innerHTML = liqComGuardadas.map((c, i) => fila(c, i, false)).join('') + liqComNuevas.map((c, i) => fila(c, i, true)).join('');
+}
+async function dlComPrepararModal(ctx, registro) {
+  liqComNuevas = []; liqComGuardadas = []; liqComDirectorio = [];
+  dlComLimpiarForm(); dlComToggle(false); dlComRender();
+  // Rentas que se pueden relacionar con la comisión
+  const v = ctx.vehiculo;
+  let rentas = (ctx.pendientesDetalle && ctx.pendientesDetalle.length) ? ctx.pendientesDetalle.map(p => ({ id: p.id, txt: `${p.num_reserva || ''} · ${p.nombre || ''}` })) : [];
+  if (!rentas.length) rentas = reservas.filter(r => r.vehiculo_id === v.id || r.placa === v.placa).sort((a, b) => (b.fecha_inicio || '').localeCompare(a.fecha_inicio || '')).slice(0, 40).map(r => ({ id: r.id, txt: `${r.num_reserva} · ${r.nombre}` }));
+  document.getElementById('dlc_orden').innerHTML = '<option value="">Sin renta específica</option>' + rentas.filter(r => r.id).map(r => `<option value="${r.id}">${escCorreo(r.txt)}</option>`).join('');
+  try {
+    const todas = await sbSelect('comisiones', '&order=created_at.desc&limit=300');
+    const vistos = new Set();
+    todas.forEach(c => { const k = c.documento || c.nombre; if (!vistos.has(k)) { vistos.add(k); liqComDirectorio.push(c); } });
+    document.getElementById('dlc_lista').innerHTML = liqComDirectorio.map(c => `<option value="${escCorreo(c.nombre)}"></option>`).join('');
+    if (registro && registro.id) { liqComGuardadas = todas.filter(c => c.liquidacion_id === registro.id); dlComRender(); }
+  } catch (e) { console.warn('Comisiones:', e.message); }
+}
+async function dlComRegistrarNuevas(v, liquidacionId, periodoLabel) {
+  const fallos = [];
+  for (const c of liqComNuevas) {
+    try {
+      const mov = await sbInsert('movimientos_contables', {
+        tipo: 'egreso', categoria: 'comision', concepto: `Comisión a ${c.nombre} · ${v.nombre}`, valor: c.valor, fecha: soloFecha(new Date()),
+        vehiculo_id: v.id, orden_id: c.orden_id || null, metodo_pago: c.medio_pago,
+        notas: `${c.tipo_doc} ${c.documento} · Cel ${c.celular}${c.datos_pago ? ' · ' + c.datos_pago : ''} · Liquidación ${periodoLabel}`
+      });
+      await sbInsert('comisiones', { nombre: c.nombre, tipo_doc: c.tipo_doc, documento: c.documento, celular: c.celular, medio_pago: c.medio_pago, datos_pago: c.datos_pago || null,
+        valor: c.valor, concepto: `Comisión · ${v.nombre}`, orden_id: c.orden_id || null, vehiculo_id: v.id, liquidacion_id: liquidacionId || null,
+        movimiento_id: (mov && mov[0] && mov[0].id) || null, fecha: soloFecha(new Date()), registrado_por: (sesion && sesion.id) || null });
+    } catch (e) { console.error('Comisión no registrada:', e); fallos.push(c.nombre); }
+  }
+  liqComNuevas = [];
+  if (fallos.length) mostrarToast('Liquidación guardada, pero NO se registró la comisión de: ' + fallos.join(', '), '#E05252');
+}
 
 let dlAjusteSubiendo = false;
 function dlAjustePendiente() {
@@ -9840,6 +9968,7 @@ let _liqSinCorreo = false;
 async function guardarLiquidacionSinCorreo() { _liqSinCorreo = true; try { await guardarDetalleLiquidacion(); } finally { _liqSinCorreo = false; } }
 async function guardarDetalleLiquidacion() {
   if (_guardandoLiquidacion) return;
+  if (dlComPendiente() && !confirm('Tienes una comisión a medias (datos escritos sin agregar). Si sigues, NO se registrará.\n\nAceptar = guardar sin esa comisión\nCancelar = volver y tocar el botón verde "Agregar comisión"')) return;
   if (dlAjustePendiente() && !confirm('Tienes un gasto sin agregar (descripción, valor o foto). Si sigues, NO se incluirá en la liquidación.\n\nAceptar = guardar sin ese gasto\nCancelar = volver y tocar el botón verde "Agregar gasto"')) return;
   _guardandoLiquidacion = true;
   const btn = document.getElementById('dl-btn-guardar');
@@ -9939,14 +10068,17 @@ async function _guardarDetalleLiquidacionInterno() {
 
     if (registro?.id) {
       await sbUpdate('liquidaciones', registro.id, datosLiquidacion);
+      var liqIdGuardada = registro.id;
     } else {
-      await sbInsert('liquidaciones', datosLiquidacion);
+      const _liq = await sbInsert('liquidaciones', datosLiquidacion);
+      var liqIdGuardada = _liq && _liq[0] && _liq[0].id;
     }
   } catch(e) {
     console.error('Error guardando la liquidación:', e);
     mostrarToast('No se pudo guardar: ' + e.message, 'var(--rojo-alerta)');
     return;
   }
+  if (liqComNuevas.length) await dlComRegistrarNuevas(v, liqIdGuardada, periodoLabel);
 
   if (!_liqSinCorreo) {
     const esFijo = v.propietarioTipoLiq === 'fijo';
