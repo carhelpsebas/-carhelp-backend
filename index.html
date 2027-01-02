@@ -947,6 +947,10 @@ select{color-scheme:dark}
 .dl-com-cab b{font-size:.82rem;color:var(--dorado)}.dl-com-cab small{font-size:.72rem;opacity:.7;display:block}
 .dl-com-item{display:flex;justify-content:space-between;align-items:center;gap:8px;background:var(--gris-oscuro);border:1px solid var(--borde);border-radius:8px;padding:8px 10px;margin:8px 0 0;font-size:.78rem}
 .dl-com-item .sub{font-size:.7rem;opacity:.7;margin-top:2px}
+
+.gantt-sel{background:#1a1a1a;color:var(--blanco);border:1px solid var(--dorado);border-radius:10px;padding:6px 10px;font-size:.72rem;color-scheme:dark}
+.gantt-est{font-size:.66rem;margin-top:2px;opacity:.85}
+.gantt-est.urg{color:#ff8a8a;font-weight:700;opacity:1}.gantt-est.pronto{color:#ffd45e;font-weight:600;opacity:1}.gantt-est.libre{opacity:.5}
 </style>
 <script defer src="https://cdnjs.cloudflare.com/ajax/libs/html2pdf.js/0.10.1/html2pdf.bundle.min.js"></script>
 </head>
@@ -1089,6 +1093,12 @@ select{color-scheme:dark}
               <span id="gantt-mes-label" style="font-size:0.78rem;font-weight:700;color:var(--dorado-suave);min-width:110px;text-align:center"></span>
               <button class="btn-secundario" style="padding:6px 10px;font-size:0.72rem" onclick="ganttCambiarMes(1)">→</button>
             </div>
+            <select id="gantt-orden" class="gantt-sel" onchange="ganttCambiarOrden(this.value)" aria-label="Ordenar vehículos">
+              <option value="proximo">Orden: más próximos a entregar</option>
+              <option value="az">Orden: A–Z</option>
+              <option value="libres">Orden: libres primero</option>
+            </select>
+            <button class="btn-secundario" id="btn-gantt-libres" style="padding:6px 12px;font-size:0.72rem" onclick="ganttToggleLibres()">Ocultar libres</button>
             <button class="btn-secundario" id="btn-gantt-modo" style="padding:6px 12px;font-size:0.72rem" onclick="ganttToggleModo()">Ver por mes</button>
           </div>
         </div>
@@ -2129,7 +2139,7 @@ select{color-scheme:dark}
       <strong id="ct-mes-label" style="min-width:170px;text-align:center;font-size:1rem"></strong>
       <button class="btn-secundario" onclick="ctCambiarMesCards(1)">▶</button>
       <span style="font-size:0.72rem;color:var(--blanco-suave)">Las tarjetas cuentan las rentas de este mes (por la fecha de la renta)</span>
-      <span id="ver-app" style="font-size:0.62rem;color:var(--blanco-suave);margin-left:auto">Versión contable 02/01 12:30</span>
+      <span id="ver-app" style="font-size:0.62rem;color:var(--blanco-suave);margin-left:auto">Versión contable 02/01 13:00</span>
     </div>
     <div class="stats-grid">
       <div class="stat-card" style="border-color:rgba(76,175,130,0.3)">
@@ -4235,6 +4245,29 @@ function diasEntre(fechaA, fechaB) {
 const GANTT_COLOR_ESTADO = { pendiente: 'var(--azul-info)', confirmada: 'var(--verde-ok)', entregado: 'var(--dorado)' };
 let ganttModoMes = false;
 let ganttMesActual = new Date();
+let ganttOrden = 'proximo', ganttOcultarLibres = false;
+try { ganttOrden = localStorage.getItem('carhelp:gantt_orden') || 'proximo'; ganttOcultarLibres = localStorage.getItem('carhelp:gantt_libres') === '1'; } catch (e) {}
+function ganttCambiarOrden(v) { ganttOrden = v; try { localStorage.setItem('carhelp:gantt_orden', v); } catch (e) {} renderGanttFlota(); }
+function ganttToggleLibres() { ganttOcultarLibres = !ganttOcultarLibres; try { localStorage.setItem('carhelp:gantt_libres', ganttOcultarLibres ? '1' : '0'); } catch (e) {} renderGanttFlota(); }
+function ganttResumenVeh(tramos, hoyStr) {
+  // Próximo movimiento: si está en uso, su devolución; si tiene una reserva futura, su entrega
+  let mejor = null;
+  tramos.forEach(({ r, fecha_inicio, fecha_fin }) => {
+    let fecha = null, tipo = null;
+    if (fecha_inicio <= hoyStr && fecha_fin >= hoyStr) { fecha = fecha_fin; tipo = 'devolucion'; }
+    else if (fecha_inicio > hoyStr) { fecha = fecha_inicio; tipo = 'entrega'; }
+    else if (fecha_fin < hoyStr && r.estado === 'entregado') { fecha = fecha_fin; tipo = 'atrasada'; }
+    if (!fecha) return;
+    const hora = tipo === 'entrega' ? (r.hora_inicio || '') : (r.hora_fin || '');
+    const k = fecha + ' ' + (hora || '99:99');
+    if (!mejor || k < mejor.k) mejor = { k, fecha, tipo, hora };
+  });
+  if (!mejor) return { k: '9999', txt: 'Libre', cls: 'libre', libre: true };
+  const d = diasEntre(hoyStr, mejor.fecha);
+  const cuando = mejor.tipo === 'atrasada' ? `atrasada ${Math.abs(d)} d` : d === 0 ? 'hoy' + (mejor.hora ? ' ' + mejor.hora : '') : d === 1 ? 'mañana' : `en ${d} d`;
+  const txt = mejor.tipo === 'entrega' ? `Entrega ${cuando}` : mejor.tipo === 'atrasada' ? `Devolución ${cuando}` : `Devuelve ${cuando}`;
+  return { k: mejor.k, txt, cls: (mejor.tipo === 'atrasada' || d <= 0) ? 'urg' : d <= 2 ? 'pronto' : '', libre: false };
+}
 
 function ganttToggleModo() {
   ganttModoMes = !ganttModoMes;
@@ -4298,7 +4331,7 @@ function renderGanttFlota() {
   const ordenesConHistorial = new Set(historialVehiculos.map(h => h.orden_id));
 
   // Una fila por vehículo con las barras de ocupación
-  vehiculos.forEach(v => {
+  const filasVeh = vehiculos.map(v => {
     // Tramos reales de este vehículo (incluye reservas que cambiaron de vehículo)
     const tramosVeh = historialVehiculos
       .filter(h => h.vehiculo_id === v.id)
@@ -4315,7 +4348,20 @@ function renderGanttFlota() {
     ).map(r => ({ r, fecha_inicio: r.fecha_inicio, fecha_fin: r.fecha_fin }));
 
     const tramos = [...tramosVeh, ...reservasSinHistorial];
+    return { v, tramos, res: ganttResumenVeh(tramos, hoyStr) };
+  });
+  const enVentana = (t) => diasEntre(inicioVentanaStr, t.fecha_fin) + 1 > 0 && diasEntre(inicioVentanaStr, t.fecha_inicio) < numDias;
+  filasVeh.forEach(f => { f.ocupado = f.tramos.some(enVentana); });
+  const cmpNombre = (a, b) => (a.v.nombre || '').localeCompare(b.v.nombre || '', 'es');
+  if (ganttOrden === 'az') filasVeh.sort(cmpNombre);
+  else if (ganttOrden === 'libres') filasVeh.sort((a, b) => (a.ocupado - b.ocupado) || a.res.k.localeCompare(b.res.k) || cmpNombre(a, b));
+  else filasVeh.sort((a, b) => a.res.k.localeCompare(b.res.k) || cmpNombre(a, b));
+  const libresOcultos = ganttOcultarLibres ? filasVeh.filter(f => !f.ocupado).length : 0;
+  const btnL = document.getElementById('btn-gantt-libres');
+  if (btnL) btnL.textContent = ganttOcultarLibres ? `Mostrar libres (${libresOcultos})` : 'Ocultar libres';
+  const selO = document.getElementById('gantt-orden'); if (selO && selO.value !== ganttOrden) selO.value = ganttOrden;
 
+  filasVeh.filter(f => !ganttOcultarLibres || f.ocupado).forEach(({ v, tramos, res }) => {
     let barras = '';
     tramos.forEach(({ r, fecha_inicio, fecha_fin }) => {
       const diaInicio = diasEntre(inicioVentanaStr, fecha_inicio);
@@ -4335,6 +4381,7 @@ function renderGanttFlota() {
       <div class="gantt-vehiculo">
         <div class="gantt-vehiculo-nombre">${v.nombre}</div>
         <div class="gantt-vehiculo-placa">${v.placa || '—'}</div>
+        <div class="gantt-est ${res.cls}">${res.txt}</div>
       </div>
       <div class="gantt-track" style="background-image:${fondoLineas}">${barras}</div>
     </div>`;
